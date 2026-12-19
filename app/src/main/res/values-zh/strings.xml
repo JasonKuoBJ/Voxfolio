@@ -60,9 +60,9 @@
     <string name="home_status_recording">录音中 · %1$s · %2$s · %3$s</string>
     <string name="home_status_paused">已暂停</string>
     <string name="home_status_saving_m4a">正在保存为 M4A…</string>
-    <string name="home_label_mic_source">录音音源：</string>
-    <string name="home_label_channel_mode">声道模式：</string>
-    <string name="home_label_save_format">保存格式：</string>
+    <string name="home_label_mic_source">音源</string>
+    <string name="home_label_channel_mode">声道</string>
+    <string name="home_label_save_format">格式</string>
     <string name="home_cd_start_record">开始录音</string>
     <string name="home_cd_pause_resume">暂停/继续</string>
     <string name="home_cd_stop">停止</string>

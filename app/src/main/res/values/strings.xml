@@ -60,9 +60,9 @@
     <string name="home_status_recording">Recording · %1$s · %2$s · %3$s</string>
     <string name="home_status_paused">Paused</string>
     <string name="home_status_saving_m4a">Saving as M4A…</string>
-    <string name="home_label_mic_source">Input:</string>
-    <string name="home_label_channel_mode">Channels:</string>
-    <string name="home_label_save_format">Format:</string>
+    <string name="home_label_mic_source">Input</string>
+    <string name="home_label_channel_mode">Channel</string>
+    <string name="home_label_save_format">Format</string>
     <string name="home_cd_start_record">Start recording</string>
     <string name="home_cd_pause_resume">Pause / Resume</string>
     <string name="home_cd_stop">Stop</string>
