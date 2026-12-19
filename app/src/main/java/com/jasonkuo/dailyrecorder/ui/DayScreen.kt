@@ -1,0 +1,348 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.jasonkuo.dailyrecorder.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.CallMerge
+import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jasonkuo.dailyrecorder.data.Recording
+import java.time.LocalDate
+
+@Composable
+fun DayScreen(
+    vm: AppViewModel,
+    day: LocalDate,
+    onBack: () -> Unit,
+    onTrim: (Recording) -> Unit,
+    onConcat: () -> Unit,
+) {
+    val context = LocalContext.current
+    val days by vm.days.collectAsStateWithLifecycle()
+    val playerState by vm.player.state.collectAsStateWithLifecycle()
+    val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
+    val recordings = days.firstOrNull { it.day == day }?.recordings.orEmpty()
+    val snackbar = rememberMessageSnackbar(vm)
+
+    var detailTarget by remember { mutableStateOf<Recording?>(null) }
+    var renameTarget by remember { mutableStateOf<Recording?>(null) }
+    var deleteTarget by remember { mutableStateOf<Recording?>(null) }
+
+    var selectionMode by remember { mutableStateOf(false) }
+    val selectedPaths = remember { mutableStateListOf<String>() }
+    var confirmBatchDelete by remember { mutableStateOf(false) }
+
+    val byPath = remember(recordings) { recordings.associateBy { it.path } }
+    val selectedRecs = selectedPaths.mapNotNull { byPath[it] }
+    val allSelected = recordings.isNotEmpty() && selectedRecs.size == recordings.size
+    val hasWavSelected = selectedRecs.any { !it.isM4a }
+
+    fun exitSelection() {
+        selectionMode = false
+        selectedPaths.clear()
+    }
+
+    fun toggleSelect(path: String) {
+        if (path in selectedPaths) selectedPaths.remove(path) else selectedPaths.add(path)
+    }
+
+    BackHandler(enabled = selectionMode) {
+        exitSelection()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { vm.player.stop() }
+    }
+
+    Scaffold(
+        topBar = {
+            if (selectionMode) {
+                TopAppBar(
+                    title = { Text("已选 ${selectedRecs.size} 项") },
+                    navigationIcon = {
+                        IconButton(onClick = ::exitSelection) {
+                            Icon(Icons.Filled.Close, contentDescription = "退出批量管理")
+                        }
+                    },
+                    actions = {
+                        TextButton(
+                            onClick = {
+                                if (allSelected) {
+                                    selectedPaths.clear()
+                                } else {
+                                    selectedPaths.clear()
+                                    selectedPaths.addAll(recordings.map { it.path })
+                                }
+                            },
+                            enabled = recordings.isNotEmpty(),
+                        ) {
+                            Text(if (allSelected) "取消全选" else "全选")
+                        }
+                    },
+                )
+            } else {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                formatDayCompact(day),
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                "${recordings.size} 条录音 · 共 ${formatDuration(recordings.sumOf { it.durationMs })}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        }
+                    },
+                    actions = {
+                        if (recordings.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    vm.player.stop()
+                                    selectionMode = true
+                                    selectedPaths.clear()
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                            ) {
+                                Text("管理")
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = onConcat,
+                            enabled = recordings.isNotEmpty(),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(end = 12.dp),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.CallMerge,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("合并")
+                        }
+                    },
+                )
+            }
+        },
+        bottomBar = {
+            if (selectionMode) {
+                BatchActionBar(
+                    hasSelection = selectedRecs.isNotEmpty(),
+                    hasWavSelected = hasWavSelected,
+                    onMerge = {
+                        vm.setPendingConcatPaths(selectedRecs.map { it.path })
+                        exitSelection()
+                        onConcat()
+                    },
+                    onConvertM4a = {
+                        vm.convertBatchToM4a(selectedRecs) { exitSelection() }
+                    },
+                    onShare = {
+                        vm.shareBatch(context, selectedRecs)
+                    },
+                    onDelete = {
+                        confirmBatchDelete = true
+                    },
+                )
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        if (recordings.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text("当天没有录音", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyColumn(contentPadding = padding) {
+                items(recordings, key = { it.path }) { rec ->
+                    RecordingRow(
+                        rec = rec,
+                        player = playerState,
+                        isLastMerged = rec.path == lastMergedPath,
+                        selectionMode = selectionMode,
+                        selected = rec.path in selectedPaths,
+                        onToggleSelect = { toggleSelect(rec.path) },
+                        onLongClick = {
+                            vm.player.stop()
+                            selectionMode = true
+                            selectedPaths.clear()
+                            selectedPaths.add(rec.path)
+                        },
+                        onToggle = { vm.player.toggle(rec.file) },
+                        onSeek = { vm.player.seekTo(it) },
+                        onTrim = { vm.player.stop(); onTrim(rec) },
+                        onDetails = { detailTarget = rec },
+                        onRename = { renameTarget = rec },
+                        onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
+                        onShare = { vm.share(context, rec) },
+                        onDelete = { deleteTarget = rec },
+                    )
+                }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
+        }
+    }
+
+    detailTarget?.let { rec ->
+        RecordingDetailDialog(
+            rec = rec,
+            onDismiss = { detailTarget = null },
+            onCopied = { vm.toast("路径已复制") },
+        )
+    }
+    renameTarget?.let { rec ->
+        RenameDialog(
+            initial = rec.name,
+            onDismiss = { renameTarget = null },
+            onConfirm = { vm.rename(rec, it); renameTarget = null },
+        )
+    }
+    deleteTarget?.let { rec ->
+        ConfirmDialog(
+            title = "删除录音",
+            message = "确定删除「${rec.name}」吗？此操作无法撤销。",
+            confirmText = "删除",
+            onDismiss = { deleteTarget = null },
+            onConfirm = { vm.delete(rec) },
+        )
+    }
+    if (confirmBatchDelete) {
+        ConfirmDialog(
+            title = "批量删除",
+            message = "确定删除选中的 ${selectedRecs.size} 条录音吗？此操作无法撤销。",
+            confirmText = "删除",
+            onDismiss = { confirmBatchDelete = false },
+            onConfirm = { vm.deleteBatch(selectedRecs) { exitSelection() } },
+        )
+    }
+}
+
+@Composable
+private fun BatchActionBar(
+    hasSelection: Boolean,
+    hasWavSelected: Boolean,
+    onMerge: () -> Unit,
+    onConvertM4a: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Surface(tonalElevation = 4.dp, shadowElevation = 8.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BatchActionItem(
+                icon = Icons.AutoMirrored.Filled.CallMerge,
+                label = "合并",
+                enabled = hasSelection,
+                onClick = onMerge,
+                modifier = Modifier.weight(1f),
+            )
+            BatchActionItem(
+                icon = Icons.Filled.AudioFile,
+                label = "转 M4A",
+                enabled = hasWavSelected,
+                onClick = onConvertM4a,
+                modifier = Modifier.weight(1f),
+            )
+            BatchActionItem(
+                icon = Icons.Filled.Share,
+                label = "分享",
+                enabled = hasSelection,
+                onClick = onShare,
+                modifier = Modifier.weight(1f),
+            )
+            BatchActionItem(
+                icon = Icons.Filled.Delete,
+                label = "删除",
+                enabled = hasSelection,
+                tint = MaterialTheme.colorScheme.error,
+                onClick = onDelete,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BatchActionItem(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val contentColor = if (enabled) tint else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    Column(
+        modifier = modifier
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(icon, contentDescription = label, tint = contentColor, modifier = Modifier.size(22.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = contentColor)
+    }
+}

@@ -1,0 +1,134 @@
+package com.jasonkuo.dailyrecorder.audio
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.File
+
+/** 简单的播放器封装，支持区间播放（用于剪裁试听）。必须在主线程调用。 */
+class AudioPlayer(
+    context: Context,
+    private val scope: CoroutineScope,
+    private val onError: (String) -> Unit,
+) {
+    data class State(
+        val file: File? = null,
+        val isPlaying: Boolean = false,
+        val positionMs: Long = 0,
+        val durationMs: Long = 0,
+    )
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val focus = AudioFocusHelper(
+        context = context,
+        gainType = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+        onLoss = { scope.launch { pause() } },
+    )
+
+    private var player: MediaPlayer? = null
+    private var ticker: Job? = null
+    private var stopAtMs: Long? = null
+
+    fun toggle(file: File) {
+        val s = _state.value
+        if (player != null && s.file == file) {
+            if (s.isPlaying) pause() else resume()
+        } else {
+            play(file)
+        }
+    }
+
+    fun play(file: File, startMs: Long = 0, endMs: Long? = null) {
+        stop()
+        val mp = MediaPlayer()
+        try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            mp.setDataSource(file.absolutePath)
+            mp.prepare()
+            if (startMs > 0) mp.seekTo(startMs, MediaPlayer.SEEK_CLOSEST)
+            mp.setOnCompletionListener { stop() }
+            focus.request()
+            mp.start()
+        } catch (e: Exception) {
+            mp.release()
+            onError("无法播放：${e.message ?: file.name}")
+            return
+        }
+        player = mp
+        stopAtMs = endMs
+        _state.value = State(file, true, startMs, mp.duration.toLong())
+        startTicker()
+    }
+
+    fun pause() {
+        player?.let { if (it.isPlaying) it.pause() }
+        focus.abandon()
+        ticker?.cancel()
+        _state.update { it.copy(isPlaying = false) }
+    }
+
+    fun resume() {
+        val mp = player ?: return
+        focus.request()
+        mp.start()
+        _state.update { it.copy(isPlaying = true) }
+        startTicker()
+    }
+
+    fun seekTo(ms: Long) {
+        val mp = player ?: return
+        mp.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
+        _state.update { it.copy(positionMs = ms) }
+    }
+
+    fun stop() {
+        ticker?.cancel()
+        ticker = null
+        focus.abandon()
+        player?.let {
+            try { it.stop() } catch (_: Exception) {}
+            it.release()
+        }
+        player = null
+        stopAtMs = null
+        _state.value = State()
+    }
+
+    fun stopIf(file: File) {
+        if (_state.value.file == file) stop()
+    }
+
+    private fun startTicker() {
+        ticker?.cancel()
+        ticker = scope.launch {
+            while (isActive) {
+                val mp = player ?: break
+                val pos = try { mp.currentPosition.toLong() } catch (_: Exception) { break }
+                val end = stopAtMs
+                if (end != null && pos >= end) {
+                    stop()
+                    break
+                }
+                _state.update { it.copy(positionMs = pos) }
+                delay(50)
+            }
+        }
+    }
+}
