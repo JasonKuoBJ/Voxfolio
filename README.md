@@ -18,6 +18,14 @@
 
 **VoiceBind（声册）** 是一款专为日常语音记录、播客/有声内容录制打造的 Android 应用。支持连接任意蓝牙麦克风（如 DJI Mic 2、蓝牙耳机等）或手动切换手机自带 / USB 麦克风录音，按天自动归类到系统 `Recordings` 目录，并内置波形剪裁、固定片头片尾合并、M4A 章节自动写入与批量管理功能。
 
+### 📸 界面预览
+
+<p align="center">
+  <img src="docs/screenshots/home_zh.jpg" alt="声册首页" width="260" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/screenshots/trim_zh.jpg" alt="波形剪裁" width="260" />
+</p>
+
 ### ✨ 核心功能
 
 - **多音源与声道切换**
@@ -87,6 +95,14 @@ app/src/main/java/com/jasonkuo/dailyrecorder/
 ## English
 
 **VoiceBind** is a lightweight Android recording and audio organization app built with **Kotlin + Jetpack Compose (Material 3)** and **zero third-party audio libraries**. It lets you record from any Bluetooth microphone (e.g., DJI Mic 2, Bluetooth headsets) or the phone's built-in / USB microphone, automatically organizes clips by date in the public `Recordings` folder, and binds them into clean, chaptered M4A files with waveform trimming, optional fixed intro/outro clips, and batch management.
+
+### 📸 Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/home_en.jpg" alt="VoiceBind Home" width="260" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/screenshots/trim_en.jpg" alt="Waveform Trim" width="260" />
+</p>
 
 ### ✨ Features
 
