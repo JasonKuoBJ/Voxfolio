@@ -45,7 +45,7 @@
 
 ### 📥 安装使用
 
-1. 前往本仓库的 **[Releases](../../releases)** 页面下载最新的 `app-release.apk` 并安装到 Android 手机（需 Android 8.0 及以上）。
+1. 前往本仓库的 **[Releases](../../releases)** 页面下载最新的 `VoiceBind-v*.apk` 并安装到 Android 手机（需 Android 8.0 及以上）。
 2. 首次打开授予麦克风、蓝牙连接与通知权限；建议点击首页提示开启「所有文件访问」权限，以便录音直接保存到系统 `Recordings/每日录音/` 目录。
 
 ### 🛠️ 本地构建
@@ -115,7 +115,7 @@ app/src/main/java/com/jasonkuo/dailyrecorder/
 
 ### 📥 Installation
 
-1. Download the latest `app-release.apk` from **[Releases](../../releases)** and install it on an Android device (Android 8.0 / API 26+).
+1. Download the latest `VoiceBind-v*.apk` from **[Releases](../../releases)** and install it on an Android device (Android 8.0 / API 26+).
 2. Grant Microphone, Bluetooth, and Notification permissions on launch, and optionally grant **All Files Access** from the home banner to store recordings directly under `Recordings/每日录音/`.
 
 ### 🛠️ Build from Source

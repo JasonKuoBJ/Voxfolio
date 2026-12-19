@@ -18,9 +18,9 @@ enum class SaveFormat(val extension: String, @StringRes val labelRes: Int) {
     WAV("wav", R.string.format_wav),
 }
 
-enum class MicSource(@StringRes val labelRes: Int) {
-    BLUETOOTH(R.string.mic_bluetooth),
-    PHONE(R.string.mic_phone),
+enum class MicSource(@StringRes val labelRes: Int, @StringRes val chipLabelRes: Int) {
+    BLUETOOTH(R.string.mic_bluetooth, R.string.mic_chip_bluetooth),
+    PHONE(R.string.mic_phone, R.string.mic_chip_phone),
 }
 
 enum class AudioQuality(

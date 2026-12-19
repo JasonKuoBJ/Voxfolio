@@ -78,16 +78,22 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// 每次构建 Debug / Release APK 后自动覆盖拷贝到 ~/Downloads/
+// 每次构建 Debug / Release APK 后自动按版本号重命名并覆盖拷贝到 ~/Downloads/
 tasks.configureEach {
     if (name == "assembleDebug" || name == "assembleRelease") {
         val variant = if (name == "assembleRelease") "release" else "debug"
-        val apkName = "app-$variant.apk"
+        val srcName = "app-$variant.apk"
+        val ver = android.defaultConfig.versionName ?: "1.0.0"
+        val outName = if (name == "assembleRelease") "VoiceBind-v$ver.apk" else "VoiceBind-v$ver-debug.apk"
         doLast {
-            val apk = layout.buildDirectory.file("outputs/apk/$variant/$apkName").get().asFile
+            val apk = layout.buildDirectory.file("outputs/apk/$variant/$srcName").get().asFile
+            val renamed = File(apk.parentFile, outName)
             val downloads = File(System.getProperty("user.home"), "Downloads")
-            if (apk.exists() && downloads.isDirectory) {
-                apk.copyTo(File(downloads, apkName), overwrite = true)
+            if (apk.exists()) {
+                apk.copyTo(renamed, overwrite = true)
+                if (downloads.isDirectory) {
+                    apk.copyTo(File(downloads, outName), overwrite = true)
+                }
             }
         }
     }

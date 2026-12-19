@@ -25,8 +25,10 @@
     <string name="lang_en">English</string>
     <string name="format_m4a">M4A</string>
     <string name="format_wav">WAV</string>
-    <string name="mic_bluetooth">Bluetooth</string>
-    <string name="mic_phone">Phone</string>
+    <string name="mic_bluetooth">Bluetooth Mic</string>
+    <string name="mic_phone">Phone Mic</string>
+    <string name="mic_chip_bluetooth">Bluetooth</string>
+    <string name="mic_chip_phone">Phone</string>
     <string name="quality_mono">Mono</string>
     <string name="quality_stereo">Stereo</string>
     <string name="quality_mono_summary">Mono · Phone 48 kHz (~1.0 MB/min), BT 16 kHz (~0.5 MB/min)</string>

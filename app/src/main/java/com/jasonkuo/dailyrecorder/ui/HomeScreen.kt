@@ -583,7 +583,7 @@ private fun RecorderPanel(
                             FilterChip(
                                 selected = micSource == src,
                                 onClick = { onMicSourceChange(src) },
-                                label = { Text(stringResource(src.labelRes), maxLines = 1) },
+                                label = { Text(stringResource(src.chipLabelRes), maxLines = 1) },
                             )
                         }
                     }
@@ -633,7 +633,7 @@ private fun OptionRow(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            modifier = Modifier.width(74.dp),
+            modifier = Modifier.width(68.dp),
         )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VoiceBind</string>
+    <string name="app_name">声册</string>
 
     <!-- Common -->
     <string name="common_back">返回</string>
@@ -27,6 +27,8 @@
     <string name="format_wav">WAV</string>
     <string name="mic_bluetooth">蓝牙麦克风</string>
     <string name="mic_phone">手机麦克风</string>
+    <string name="mic_chip_bluetooth">蓝牙</string>
+    <string name="mic_chip_phone">手机</string>
     <string name="quality_mono">单声道</string>
     <string name="quality_stereo">双声道</string>
     <string name="quality_mono_summary">单声道 · 手机 48 kHz（约 1.0 MB/分），蓝牙 16 kHz（约 0.5 MB/分）</string>
