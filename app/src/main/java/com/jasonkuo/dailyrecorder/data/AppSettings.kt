@@ -1,40 +1,42 @@
 package com.jasonkuo.dailyrecorder.data
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.jasonkuo.dailyrecorder.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class SaveFormat(val extension: String, val label: String, val description: String) {
-    M4A("m4a", "M4A (AAC)", "压缩格式，体积约为 WAV 的 1/4～1/8，兼容性好"),
-    WAV("wav", "WAV", "无损原始音质，文件较大（16 kHz 约 1.9 MB/分钟）"),
+enum class SaveFormat(val extension: String, @StringRes val labelRes: Int) {
+    M4A("m4a", R.string.format_m4a),
+    WAV("wav", R.string.format_wav),
 }
 
-enum class MicSource(val label: String) {
-    BLUETOOTH("蓝牙麦克风"),
-    PHONE("手机麦克风"),
+enum class MicSource(@StringRes val labelRes: Int) {
+    BLUETOOTH(R.string.mic_bluetooth),
+    PHONE(R.string.mic_phone),
 }
 
 enum class AudioQuality(
-    val label: String,
+    @StringRes val labelRes: Int,
     val stereo: Boolean,
     val m4aBitrateMono: Int,
     val m4aBitrateStereo: Int,
-    val summary: String,
+    @StringRes val summaryRes: Int,
 ) {
     MONO(
-        label = "单声道",
+        labelRes = R.string.quality_mono,
         stereo = false,
         m4aBitrateMono = 128_000,
         m4aBitrateStereo = 128_000,
-        summary = "单声道 · 手机 48 kHz（约 1.0 MB/分），蓝牙 16 kHz（约 0.5 MB/分）",
+        summaryRes = R.string.quality_mono_summary,
     ),
     STEREO(
-        label = "双声道",
+        labelRes = R.string.quality_stereo,
         stereo = true,
         m4aBitrateMono = 128_000,
         m4aBitrateStereo = 192_000,
-        summary = "双声道立体声 · 48 kHz（手机/USB 支持，约 1.4 MB/分；蓝牙自动回落单声道）",
+        summaryRes = R.string.quality_stereo_summary,
     );
 
     fun bitrateFor(sampleRate: Int, channels: Int): Int {

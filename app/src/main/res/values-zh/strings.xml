@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VoiceBind</string>
+
+    <!-- Common -->
+    <string name="common_back">返回</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_confirm">确定</string>
+    <string name="common_close">关闭</string>
+    <string name="common_delete">删除</string>
+    <string name="common_share">分享</string>
+    <string name="common_rename">重命名</string>
+    <string name="common_manage">管理</string>
+    <string name="common_select_all">全选</string>
+    <string name="common_deselect_all">取消全选</string>
+    <string name="common_more">更多</string>
+    <string name="common_unknown">未知</string>
+    <string name="common_mono">单声道</string>
+    <string name="common_stereo">立体声</string>
+    <string name="common_channels_fmt">%1$d 声道</string>
+
+    <!-- Settings / Enums -->
+    <string name="format_m4a">M4A (AAC)</string>
+    <string name="format_wav">WAV</string>
+    <string name="mic_bluetooth">蓝牙麦克风</string>
+    <string name="mic_phone">手机麦克风</string>
+    <string name="quality_mono">单声道</string>
+    <string name="quality_stereo">双声道</string>
+    <string name="quality_mono_summary">单声道 · 手机 48 kHz（约 1.0 MB/分），蓝牙 16 kHz（约 0.5 MB/分）</string>
+    <string name="quality_stereo_summary">双声道立体声 · 48 kHz（手机/USB 支持，约 1.4 MB/分；蓝牙自动回落单声道）</string>
+
+    <!-- Home Screen -->
+    <string name="home_selected_days">已选 %1$d 天</string>
+    <string name="home_exit_manage">退出管理</string>
+    <string name="home_storage_banner_title">保存到系统 Recordings 目录</string>
+    <string name="home_storage_banner_desc">开启「所有文件访问」权限后，录音将保存到 Recordings/每日录音，方便文件管理器查看且卸载不丢失。</string>
+    <string name="home_storage_banner_btn">去开启</string>
+    <string name="home_browse_by_day">按天浏览</string>
+    <string name="home_empty_hint">还没有录音，点击上方红色按钮开始录制</string>
+    <string name="home_day_summary">%1$d 条录音 · 共 %2$s</string>
+    <string name="home_latest_merged">最新合并：%1$s</string>
+    <string name="home_mic_phone_title">手机自带麦克风</string>
+    <string name="home_mic_phone_desc_bt_connected">已手动切换为手机麦克风（蓝牙设备已连接）</string>
+    <string name="home_mic_phone_desc">使用手机内置麦克风录音</string>
+    <string name="home_mic_bt_default">蓝牙麦克风</string>
+    <string name="home_mic_bt_disconnected">未连接蓝牙麦克风</string>
+    <string name="home_mic_bt_connected_desc">已连接蓝牙音频输入设备</string>
+    <string name="home_mic_bt_disconnected_desc">请在系统蓝牙中连接任意蓝牙麦克风</string>
+    <string name="home_connect_btn">去连接</string>
+    <string name="home_status_ready">就绪 · %1$s · %2$s · %3$s</string>
+    <string name="home_status_preparing_bt">正在连接蓝牙麦克风…</string>
+    <string name="home_status_preparing">正在准备…</string>
+    <string name="home_status_recording">录音中 · %1$s · %2$s · %3$s</string>
+    <string name="home_status_paused">已暂停</string>
+    <string name="home_status_saving_m4a">正在保存为 M4A…</string>
+    <string name="home_label_mic_source">录音音源：</string>
+    <string name="home_label_channel_mode">声道模式：</string>
+    <string name="home_label_save_format">保存格式：</string>
+    <string name="home_cd_start_record">开始录音</string>
+    <string name="home_cd_pause_resume">暂停/继续</string>
+    <string name="home_cd_stop">停止</string>
+    <string name="home_no_bt_title">未检测到蓝牙麦克风</string>
+    <string name="home_no_bt_message">请先在蓝牙麦克风设备上开启配对，并在手机「设置 › 蓝牙」中完成连接。\n\n也可以改用手机自带麦克风直接录音。</string>
+    <string name="home_no_bt_open_settings">打开蓝牙设置</string>
+    <string name="home_no_bt_use_phone">改用手机麦克风</string>
+    <string name="home_delete_days_title">批量删除日期目录</string>
+    <string name="home_delete_days_message">确定删除选中的 %1$d 天（共 %2$d 条录音）吗？此操作无法撤销。</string>
+    <string name="home_permission_mic_required">需要麦克风权限才能录音</string>
+
+    <!-- Day Screen -->
+    <string name="day_selected_count">已选 %1$d 项</string>
+    <string name="day_merge_btn">合并</string>
+    <string name="day_empty">当天没有录音</string>
+    <string name="day_convert_m4a">转 M4A</string>
+    <string name="day_delete_one_title">删除录音</string>
+    <string name="day_delete_one_message">确定删除「%1$s」吗？此操作无法撤销。</string>
+    <string name="day_delete_batch_title">批量删除</string>
+    <string name="day_delete_batch_message">确定删除选中的 %1$d 条录音吗？此操作无法撤销。</string>
+
+    <!-- Recording Row & Details -->
+    <string name="row_cd_play_pause">播放/暂停</string>
+    <string name="row_cd_trim">剪裁</string>
+    <string name="row_latest_merged_badge">最新合并</string>
+    <string name="menu_convert_to_m4a">转为 M4A</string>
+    <string name="menu_file_details">文件详情</string>
+    <string name="detail_title">文件详情</string>
+    <string name="detail_filename">文件名</string>
+    <string name="detail_path">保存路径</string>
+    <string name="detail_format">格式</string>
+    <string name="detail_duration">时长</string>
+    <string name="detail_size">大小</string>
+    <string name="detail_audio_params">音频参数</string>
+    <string name="detail_modified">修改时间</string>
+    <string name="detail_copy_path">复制路径</string>
+    <string name="toast_path_copied">路径已复制</string>
+
+    <!-- Trim Screen -->
+    <string name="trim_title">剪裁</string>
+    <string name="trim_unreadable">无法读取该音频文件</string>
+    <string name="trim_total_duration">总时长 %1$s · %2$s</string>
+    <string name="trim_start">起点</string>
+    <string name="trim_end">终点</string>
+    <string name="trim_keep_segment">保留片段：%1$s</string>
+    <string name="trim_preview_stop">停止试听</string>
+    <string name="trim_preview_start">试听选区</string>
+    <string name="trim_overwrite">覆盖原文件</string>
+    <string name="trim_save_copy">另存为新文件</string>
+    <string name="trim_overwrite_title">覆盖原文件</string>
+    <string name="trim_overwrite_message">将只保留 %1$s – %2$s 之间的内容，原文件其余部分会被永久删除。</string>
+    <string name="trim_overwrite_confirm">覆盖</string>
+
+    <!-- Concat Screen -->
+    <string name="concat_title">合并录音</string>
+    <string name="concat_clear_selected">清空已选</string>
+    <string name="concat_hint">依次点击要合并的录音，序号即合并顺序</string>
+    <string name="concat_all_dates">所有日期</string>
+    <string name="concat_no_recordings">没有可用的录音</string>
+    <string name="concat_bookends_title">固定开头 / 结尾（可选）</string>
+    <string name="concat_intro">开头</string>
+    <string name="concat_outro">结尾</string>
+    <string name="concat_not_set">未设置</string>
+    <string name="concat_change">更换</string>
+    <string name="concat_pick">选择</string>
+    <string name="concat_pick_intro_title">选择固定开头录音</string>
+    <string name="concat_pick_outro_title">选择固定结尾录音</string>
+    <string name="concat_picker_empty">暂无可选录音</string>
+    <string name="concat_picker_current">当前</string>
+    <string name="concat_picker_clear">清除设置</string>
+    <string name="concat_none_selected">尚未选择录音</string>
+    <string name="concat_order_summary">合并顺序：共 %1$d 段 · 合计 %2$s</string>
+    <string name="concat_format_convert_hint">所选录音格式不同，将统一转换为第 1 段的格式（%1$d Hz）</string>
+    <string name="concat_cd_move_up">上移</string>
+    <string name="concat_cd_move_down">下移</string>
+    <string name="concat_cd_remove">移除</string>
+    <string name="concat_start_btn">开始合并（保存为 %1$s 到今天）</string>
+    <string name="concat_dialog_title">保存合并录音</string>
+    <string name="concat_dialog_summary">共 %1$d 段 · 合计 %2$s · %3$s</string>
+    <string name="concat_dialog_chapter_note"> · 自动写入文件名作为章节</string>
+    <string name="concat_field_date">日期</string>
+    <string name="concat_field_chapter">第几章</string>
+    <string name="concat_field_seq">序号</string>
+    <string name="concat_field_title">名称</string>
+    <string name="concat_field_title_hint">输入本段名称</string>
+    <string name="concat_field_fullname">完整文件名（可直接修改）</string>
+    <string name="concat_dialog_confirm">开始合并</string>
+
+    <!-- Recording Service & Notifications -->
+    <string name="notif_channel_recording">录音</string>
+    <string name="notif_preparing">正在准备录音…</string>
+    <string name="notif_recording">录音中 · %1$s</string>
+    <string name="notif_paused">已暂停 · %1$s</string>
+    <string name="notif_saving_m4a">正在保存为 M4A…</string>
+    <string name="notif_action_pause">暂停</string>
+    <string name="notif_action_resume">继续</string>
+    <string name="notif_action_stop">停止并保存</string>
+    <string name="err_bt_switch_failed">无法切换到蓝牙麦克风。请确认蓝牙麦克风已连接手机，并且没有被其它应用占用。</string>
+    <string name="err_mic_init_failed">麦克风初始化失败，请检查录音权限或是否有其它应用正在录音。</string>
+    <string name="warn_bt_disconnected">蓝牙麦克风已断开，当前可能录到的是手机麦克风或静音</string>
+    <string name="err_recording_too_short">录音时间过短，未保存</string>
+    <string name="err_m4a_fallback">M4A 转换失败，已保留 WAV：%1$s</string>
+    <string name="err_service_start">无法启动录音服务：%1$s</string>
+    <string name="default_recording_prefix">录音_</string>
+    <string name="default_merge_prefix">合并_</string>
+    <string name="default_trim_suffix">_剪裁</string>
+
+    <!-- ViewModel Toasts & Progress -->
+    <string name="toast_saved">已保存：%1$s</string>
+    <string name="toast_deleted">已删除</string>
+    <string name="toast_delete_failed">删除失败</string>
+    <string name="toast_deleted_batch">已删除 %1$d 条录音</string>
+    <string name="toast_deleted_days">已删除 %1$d 天（共 %2$d 条录音）</string>
+    <string name="toast_renamed">已重命名</string>
+    <string name="toast_rename_failed">重命名失败（名称为空或已存在）</string>
+    <string name="toast_all_already_m4a">所选录音均已是 M4A 格式</string>
+    <string name="toast_converted_one">已另存为 M4A：%1$s</string>
+    <string name="toast_convert_failed">转换失败：%1$s</string>
+    <string name="toast_converted_batch_ok">已将 %1$d 条录音另存为 M4A</string>
+    <string name="toast_converted_batch_partial">转换完成：成功 %1$d 条，失败 %2$d 条</string>
+    <string name="toast_trim_too_short">选区太短</string>
+    <string name="toast_trim_failed">剪裁失败：%1$s</string>
+    <string name="toast_concat_need_two">请至少选择 2 段录音</string>
+    <string name="toast_concat_done">合并完成，已保存到今天：%1$s</string>
+    <string name="toast_concat_failed">合并失败：%1$s</string>
+    <string name="toast_play_failed">无法播放：%1$s</string>
+    <string name="share_one_title">分享录音</string>
+    <string name="share_batch_title">分享 %1$d 条录音</string>
+    <string name="busy_deleting">正在删除 %1$d 条录音…</string>
+    <string name="busy_deleting_days">正在删除 %1$d 天的录音…</string>
+    <string name="busy_converting_m4a">正在转换为 M4A…</string>
+    <string name="busy_converting_m4a_pct">正在转换为 M4A… %1$d%%</string>
+    <string name="busy_converting_batch">正在转换 %1$d/%2$d…</string>
+    <string name="busy_trimming">正在剪裁…</string>
+    <string name="busy_decoding">正在解码音频…</string>
+    <string name="busy_decoding_item">正在解码第 %1$d/%2$d 段…</string>
+    <string name="busy_encoding_m4a">正在编码为 M4A…</string>
+    <string name="busy_encoding_m4a_pct">正在编码为 M4A… %1$d%%</string>
+    <string name="busy_preparing_merge">正在准备合并…</string>
+    <string name="busy_merging_pct">正在合并… %1$d%%</string>
+    <string name="busy_writing_chapters">正在写入章节信息…</string>
+
+    <!-- Date labels -->
+    <string name="date_today">今天</string>
+    <string name="date_yesterday">昨天</string>
+</resources>

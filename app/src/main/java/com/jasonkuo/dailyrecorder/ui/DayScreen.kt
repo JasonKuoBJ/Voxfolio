@@ -49,9 +49,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.data.Recording
 import java.time.LocalDate
 
@@ -104,10 +106,10 @@ fun DayScreen(
         topBar = {
             if (selectionMode) {
                 TopAppBar(
-                    title = { Text("已选 ${selectedRecs.size} 项") },
+                    title = { Text(stringResource(R.string.day_selected_count, selectedRecs.size)) },
                     navigationIcon = {
                         IconButton(onClick = ::exitSelection) {
-                            Icon(Icons.Filled.Close, contentDescription = "退出批量管理")
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.home_exit_manage))
                         }
                     },
                     actions = {
@@ -122,7 +124,7 @@ fun DayScreen(
                             },
                             enabled = recordings.isNotEmpty(),
                         ) {
-                            Text(if (allSelected) "取消全选" else "全选")
+                            Text(stringResource(if (allSelected) R.string.common_deselect_all else R.string.common_select_all))
                         }
                     },
                 )
@@ -137,7 +139,7 @@ fun DayScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                "${recordings.size} 条录音 · 共 ${formatDuration(recordings.sumOf { it.durationMs })}",
+                                stringResource(R.string.home_day_summary, recordings.size, formatDuration(recordings.sumOf { it.durationMs })),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -147,7 +149,7 @@ fun DayScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                         }
                     },
                     actions = {
@@ -160,7 +162,7 @@ fun DayScreen(
                                 },
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                             ) {
-                                Text("管理")
+                                Text(stringResource(R.string.common_manage))
                             }
                         }
                         FilledTonalButton(
@@ -175,7 +177,7 @@ fun DayScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text("合并")
+                            Text(stringResource(R.string.day_merge_btn))
                         }
                     },
                 )
@@ -207,7 +209,7 @@ fun DayScreen(
     ) { padding ->
         if (recordings.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("当天没有录音", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.day_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(contentPadding = padding) {
@@ -240,11 +242,12 @@ fun DayScreen(
         }
     }
 
+    val copiedMsg = stringResource(R.string.toast_path_copied)
     detailTarget?.let { rec ->
         RecordingDetailDialog(
             rec = rec,
             onDismiss = { detailTarget = null },
-            onCopied = { vm.toast("路径已复制") },
+            onCopied = { vm.toast(copiedMsg) },
         )
     }
     renameTarget?.let { rec ->
@@ -256,18 +259,18 @@ fun DayScreen(
     }
     deleteTarget?.let { rec ->
         ConfirmDialog(
-            title = "删除录音",
-            message = "确定删除「${rec.name}」吗？此操作无法撤销。",
-            confirmText = "删除",
+            title = stringResource(R.string.day_delete_one_title),
+            message = stringResource(R.string.day_delete_one_message, rec.name),
+            confirmText = stringResource(R.string.common_delete),
             onDismiss = { deleteTarget = null },
             onConfirm = { vm.delete(rec) },
         )
     }
     if (confirmBatchDelete) {
         ConfirmDialog(
-            title = "批量删除",
-            message = "确定删除选中的 ${selectedRecs.size} 条录音吗？此操作无法撤销。",
-            confirmText = "删除",
+            title = stringResource(R.string.day_delete_batch_title),
+            message = stringResource(R.string.day_delete_batch_message, selectedRecs.size),
+            confirmText = stringResource(R.string.common_delete),
             onDismiss = { confirmBatchDelete = false },
             onConfirm = { vm.deleteBatch(selectedRecs) { exitSelection() } },
         )
@@ -294,28 +297,28 @@ private fun BatchActionBar(
         ) {
             BatchActionItem(
                 icon = Icons.AutoMirrored.Filled.CallMerge,
-                label = "合并",
+                label = stringResource(R.string.day_merge_btn),
                 enabled = hasSelection,
                 onClick = onMerge,
                 modifier = Modifier.weight(1f),
             )
             BatchActionItem(
                 icon = Icons.Filled.AudioFile,
-                label = "转 M4A",
+                label = stringResource(R.string.day_convert_m4a),
                 enabled = hasWavSelected,
                 onClick = onConvertM4a,
                 modifier = Modifier.weight(1f),
             )
             BatchActionItem(
                 icon = Icons.Filled.Share,
-                label = "分享",
+                label = stringResource(R.string.common_share),
                 enabled = hasSelection,
                 onClick = onShare,
                 modifier = Modifier.weight(1f),
             )
             BatchActionItem(
                 icon = Icons.Filled.Delete,
-                label = "删除",
+                label = stringResource(R.string.common_delete),
                 enabled = hasSelection,
                 tint = MaterialTheme.colorScheme.error,
                 onClick = onDelete,

@@ -9,6 +9,7 @@ import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import androidx.core.content.ContextCompat
+import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import java.io.File
 import java.time.LocalDate
@@ -61,7 +62,8 @@ class RecordingRepository(context: Context) {
 
     fun newRecordingFile(ext: String = "wav"): File {
         val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
-        return uniqueFile(dayDir(LocalDate.now()), "录音_$time", ext)
+        val prefix = appContext.getString(R.string.default_recording_prefix)
+        return uniqueFile(dayDir(LocalDate.now()), "$prefix$time", ext)
     }
 
     fun uniqueFile(dir: File, baseName: String, ext: String = "wav"): File {

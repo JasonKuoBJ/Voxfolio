@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import com.jasonkuo.dailyrecorder.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,6 +29,7 @@ class AudioPlayer(
         val durationMs: Long = 0,
     )
 
+    private val appContext = context.applicationContext
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -68,7 +70,7 @@ class AudioPlayer(
             mp.start()
         } catch (e: Exception) {
             mp.release()
-            onError("无法播放：${e.message ?: file.name}")
+            onError(appContext.getString(R.string.toast_play_failed, e.message ?: file.name))
             return
         }
         player = mp

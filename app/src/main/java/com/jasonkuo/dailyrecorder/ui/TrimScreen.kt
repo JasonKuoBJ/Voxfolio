@@ -49,8 +49,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import com.jasonkuo.dailyrecorder.audio.WavInfo
@@ -112,10 +114,10 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("剪裁") },
+                title = { Text(stringResource(R.string.trim_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
             )
@@ -130,7 +132,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
         }
         if (info?.isPcm16 != true) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("无法读取该音频文件")
+                Text(stringResource(R.string.trim_unreadable))
             }
             return@Scaffold
         }
@@ -145,7 +147,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
         ) {
             Text(file.nameWithoutExtension, style = MaterialTheme.typography.titleLarge)
             Text(
-                "总时长 ${formatPrecise(duration)} · ${file.extension.uppercase()}",
+                stringResource(R.string.trim_total_duration, formatPrecise(duration), file.extension.uppercase()),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
@@ -163,7 +165,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("起点", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.trim_start), style = MaterialTheme.typography.labelMedium)
                     Text(formatPrecise(startMs), style = MaterialTheme.typography.titleMedium)
                     Row {
                         TextButton(onClick = { nudgeStart(-100) }) { Text("-0.1s") }
@@ -171,7 +173,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     }
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text("终点", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.trim_end), style = MaterialTheme.typography.labelMedium)
                     Text(formatPrecise(endMs), style = MaterialTheme.typography.titleMedium)
                     Row {
                         TextButton(onClick = { nudgeEnd(-100) }) { Text("-0.1s") }
@@ -180,7 +182,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 }
             }
             Text(
-                "保留片段：${formatPrecise(endMs - startMs)}",
+                stringResource(R.string.trim_keep_segment, formatPrecise(endMs - startMs)),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -191,19 +193,19 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
             ) {
                 Icon(if (previewing) Icons.Filled.Stop else Icons.Filled.PlayArrow, null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (previewing) "停止试听" else "试听选区")
+                Text(stringResource(if (previewing) R.string.trim_preview_stop else R.string.trim_preview_start))
             }
 
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { confirmOverwrite = true }, modifier = Modifier.weight(1f)) {
-                    Text("覆盖原文件")
+                    Text(stringResource(R.string.trim_overwrite))
                 }
                 Button(
                     onClick = { vm.trim(file, startMs, endMs, overwrite = false, onDone = onBack) },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("另存为新文件")
+                    Text(stringResource(R.string.trim_save_copy))
                 }
             }
         }
@@ -211,9 +213,9 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
 
     if (confirmOverwrite) {
         ConfirmDialog(
-            title = "覆盖原文件",
-            message = "将只保留 ${formatPrecise(startMs)} – ${formatPrecise(endMs)} 之间的内容，原文件其余部分会被永久删除。",
-            confirmText = "覆盖",
+            title = stringResource(R.string.trim_overwrite_title),
+            message = stringResource(R.string.trim_overwrite_message, formatPrecise(startMs), formatPrecise(endMs)),
+            confirmText = stringResource(R.string.trim_overwrite_confirm),
             onDismiss = { confirmOverwrite = false },
             onConfirm = { vm.trim(file, startMs, endMs, overwrite = true, onDone = onBack) },
         )

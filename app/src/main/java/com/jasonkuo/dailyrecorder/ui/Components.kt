@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AudioPlayer
 import com.jasonkuo.dailyrecorder.data.Recording
 
@@ -135,7 +137,7 @@ fun RecordingRow(
                     FilledTonalIconButton(onClick = onToggle) {
                         Icon(
                             if (isCurrent && player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = "播放/暂停",
+                            contentDescription = stringResource(R.string.row_cd_play_pause),
                         )
                     }
                 }
@@ -158,7 +160,7 @@ fun RecordingRow(
                                 shape = RoundedCornerShape(4.dp),
                             ) {
                                 Text(
-                                    "最新合并",
+                                    stringResource(R.string.row_latest_merged_badge),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -173,36 +175,36 @@ fun RecordingRow(
                     )
                 }
                 if (!selectionMode) {
-                    IconButton(onClick = onTrim) { Icon(Icons.Filled.ContentCut, contentDescription = "剪裁") }
+                    IconButton(onClick = onTrim) { Icon(Icons.Filled.ContentCut, contentDescription = stringResource(R.string.row_cd_trim)) }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "更多")
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.common_more))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("重命名") },
+                                text = { Text(stringResource(R.string.common_rename)) },
                                 leadingIcon = { Icon(Icons.Filled.Edit, null) },
                                 onClick = { menuOpen = false; onRename() },
                             )
                             if (onConvertToM4a != null && !rec.isM4a) {
                                 DropdownMenuItem(
-                                    text = { Text("转为 M4A") },
+                                    text = { Text(stringResource(R.string.menu_convert_to_m4a)) },
                                     leadingIcon = { Icon(Icons.Filled.AudioFile, null) },
                                     onClick = { menuOpen = false; onConvertToM4a() },
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("分享") },
+                                text = { Text(stringResource(R.string.common_share)) },
                                 leadingIcon = { Icon(Icons.Filled.Share, null) },
                                 onClick = { menuOpen = false; onShare() },
                             )
                             DropdownMenuItem(
-                                text = { Text("文件详情") },
+                                text = { Text(stringResource(R.string.menu_file_details)) },
                                 leadingIcon = { Icon(Icons.Filled.Info, null) },
                                 onClick = { menuOpen = false; onDetails() },
                             )
                             DropdownMenuItem(
-                                text = { Text("删除") },
+                                text = { Text(stringResource(R.string.common_delete)) },
                                 leadingIcon = { Icon(Icons.Filled.Delete, null) },
                                 onClick = { menuOpen = false; onDelete() },
                             )
@@ -275,7 +277,7 @@ fun RenameDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> 
                     ),
             ) {
                 Column(Modifier.padding(24.dp)) {
-                    Text("重命名", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.common_rename), style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(16.dp))
                     OutlinedTextField(
                         value = value,
@@ -297,12 +299,12 @@ fun RenameDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> 
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = onDismiss) { Text("取消") }
+                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
                         Spacer(Modifier.width(8.dp))
                         TextButton(
                             onClick = { onConfirm(value.text.trim()) },
                             enabled = value.text.isNotBlank(),
-                        ) { Text("确定") }
+                        ) { Text(stringResource(R.string.common_confirm)) }
                     }
                 }
             }
@@ -323,7 +325,7 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirmText) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -335,35 +337,35 @@ fun RecordingDetailDialog(
 ) {
     val clipboard = LocalClipboardManager.current
     val channelLabel = when (rec.channels) {
-        1 -> "单声道"
-        2 -> "立体声"
-        0 -> "未知"
-        else -> "${rec.channels} 声道"
+        1 -> stringResource(R.string.common_mono)
+        2 -> stringResource(R.string.common_stereo)
+        0 -> stringResource(R.string.common_unknown)
+        else -> stringResource(R.string.common_channels_fmt, rec.channels)
     }
-    val rateLabel = if (rec.sampleRate > 0) "${rec.sampleRate} Hz" else "未知"
+    val rateLabel = if (rec.sampleRate > 0) "${rec.sampleRate} Hz" else stringResource(R.string.common_unknown)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("文件详情") },
+        title = { Text(stringResource(R.string.detail_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DetailItem("文件名", rec.file.name)
-                DetailItem("保存路径", rec.path, selectable = true)
-                DetailItem("格式", rec.formatLabel)
-                DetailItem("时长", formatDuration(rec.durationMs))
-                DetailItem("大小", formatSize(rec.sizeBytes))
-                DetailItem("音频参数", "$rateLabel · $channelLabel")
-                DetailItem("修改时间", formatFullDateTime(rec.modifiedAt))
+                DetailItem(stringResource(R.string.detail_filename), rec.file.name)
+                DetailItem(stringResource(R.string.detail_path), rec.path, selectable = true)
+                DetailItem(stringResource(R.string.detail_format), rec.formatLabel)
+                DetailItem(stringResource(R.string.detail_duration), formatDuration(rec.durationMs))
+                DetailItem(stringResource(R.string.detail_size), formatSize(rec.sizeBytes))
+                DetailItem(stringResource(R.string.detail_audio_params), "$rateLabel · $channelLabel")
+                DetailItem(stringResource(R.string.detail_modified), formatFullDateTime(rec.modifiedAt))
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         },
         dismissButton = {
             TextButton(onClick = {
                 clipboard.setText(AnnotatedString(rec.path))
                 onCopied()
-            }) { Text("复制路径") }
+            }) { Text(stringResource(R.string.detail_copy_path)) }
         },
     )
 }

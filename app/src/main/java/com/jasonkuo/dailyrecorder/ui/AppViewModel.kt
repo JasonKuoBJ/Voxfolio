@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.AudioChapter
 import com.jasonkuo.dailyrecorder.audio.AudioPlayer
@@ -74,6 +75,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val player = AudioPlayer(app, viewModelScope) { toast(it) }
 
+    private fun str(resId: Int, vararg args: Any): String =
+        getApplication<Application>().getString(resId, *args)
+
     init {
         bt.startMonitoring()
         viewModelScope.launch {
@@ -87,7 +91,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             recorderState.map { it.lastSaved }.filterNotNull().collect {
-                toast("录音已保存：${it.name}")
+                toast(str(R.string.toast_saved, it.name))
                 RecordingService.consumeLastSaved()
             }
         }
@@ -168,7 +172,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { repo.delete(rec) }
             if (ok) settings.replacePath(rec.path, null)
-            toast(if (ok) "已删除" else "删除失败")
+            toast(str(if (ok) R.string.toast_deleted else R.string.toast_delete_failed))
             refresh()
         }
     }
@@ -177,7 +181,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (recs.isEmpty()) return
         recs.forEach { player.stopIf(it.file) }
         viewModelScope.launch {
-            _busy.value = "正在删除 ${recs.size} 条录音…"
+            _busy.value = str(R.string.busy_deleting, recs.size)
             val count = withContext(Dispatchers.IO) {
                 var okCount = 0
                 recs.forEach { rec ->
@@ -189,7 +193,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 okCount
             }
             _busy.value = null
-            toast("已删除 $count 条录音")
+            toast(str(R.string.toast_deleted_batch, count))
             refresh()
             onDone()
         }
@@ -200,7 +204,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (recs.isEmpty()) return
         recs.forEach { player.stopIf(it.file) }
         viewModelScope.launch {
-            _busy.value = "正在删除 ${groups.size} 天的录音…"
+            _busy.value = str(R.string.busy_deleting_days, groups.size)
             val count = withContext(Dispatchers.IO) {
                 var okCount = 0
                 recs.forEach { rec ->
@@ -212,7 +216,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 okCount
             }
             _busy.value = null
-            toast("已删除 ${groups.size} 天（共 $count 条录音）")
+            toast(str(R.string.toast_deleted_days, groups.size, count))
             refresh()
             onDone()
         }
@@ -221,16 +225,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun convertBatchToM4a(recs: List<Recording>, onDone: () -> Unit = {}) {
         val wavs = recs.filter { !it.isM4a }
         if (wavs.isEmpty()) {
-            toast("所选录音均已是 M4A 格式")
+            toast(str(R.string.toast_all_already_m4a))
             return
         }
         viewModelScope.launch {
-            _busy.value = "正在批量转换为 M4A…"
+            _busy.value = str(R.string.busy_converting_m4a)
             val (okCount, failCount) = withContext(Dispatchers.IO) {
                 var ok = 0
                 var fail = 0
                 wavs.forEachIndexed { idx, rec ->
-                    _busy.value = "正在转换 ${idx + 1}/${wavs.size}…"
+                    _busy.value = str(R.string.busy_converting_batch, idx + 1, wavs.size)
                     val res = runCatching {
                         val dst = repo.uniqueFile(rec.file.parentFile!!, rec.name, "m4a")
                         AacCodec.wavToM4a(rec.file, dst, bitrate = targetBitrateFor(rec.file))
@@ -244,7 +248,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ok to fail
             }
             _busy.value = null
-            toast(if (failCount == 0) "已将 $okCount 条录音另存为 M4A" else "转换完成：成功 $okCount 条，失败 $failCount 条")
+            toast(
+                if (failCount == 0) str(R.string.toast_converted_batch_ok, okCount)
+                else str(R.string.toast_converted_batch_partial, okCount, failCount)
+            )
             refresh()
             onDone()
         }
@@ -269,7 +276,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "分享 ${recs.size} 条录音"))
+        context.startActivity(Intent.createChooser(intent, str(R.string.share_batch_title, recs.size)))
     }
 
     fun rename(rec: Recording, newName: String) {
@@ -277,7 +284,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val newFile = withContext(Dispatchers.IO) { repo.rename(rec, newName) }
             if (newFile != null) settings.replacePath(rec.path, newFile.absolutePath)
-            toast(if (newFile != null) "已重命名" else "重命名失败（名称为空或已存在）")
+            toast(str(if (newFile != null) R.string.toast_renamed else R.string.toast_rename_failed))
             refresh()
         }
     }
@@ -290,12 +297,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun convertToM4a(rec: Recording) {
         if (rec.isM4a) return
         viewModelScope.launch {
-            _busy.value = "正在转换为 M4A…"
+            _busy.value = str(R.string.busy_converting_m4a)
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val dst = repo.uniqueFile(rec.file.parentFile!!, rec.name, "m4a")
                     AacCodec.wavToM4a(rec.file, dst, bitrate = targetBitrateFor(rec.file)) { p ->
-                        _busy.value = "正在转换为 M4A… ${(p * 100).toInt()}%"
+                        _busy.value = str(R.string.busy_converting_m4a_pct, (p * 100).toInt())
                     }
                     dst
                 }
@@ -304,10 +311,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             result
                 .onSuccess {
                     repo.notifyMediaScanner(it)
-                    toast("已另存为 M4A：${it.name}")
+                    toast(str(R.string.toast_converted_one, it.name))
                     refresh()
                 }
-                .onFailure { toast("转换失败：${it.message}") }
+                .onFailure { toast(str(R.string.toast_convert_failed, it.message ?: "")) }
         }
     }
 
@@ -318,14 +325,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "分享录音"))
+        context.startActivity(Intent.createChooser(intent, str(R.string.share_one_title)))
     }
 
     // ---------------- 剪裁 ----------------
 
     fun trim(src: File, startMs: Long, endMs: Long, overwrite: Boolean, onDone: () -> Unit) {
         if (endMs - startMs < 100) {
-            toast("选区太短")
+            toast(str(R.string.toast_trim_too_short))
             return
         }
         player.stop()
@@ -335,51 +342,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             saveFormat.value
         }
+        val trimSuffix = str(R.string.default_trim_suffix)
         viewModelScope.launch {
-            _busy.value = "正在剪裁…"
+            _busy.value = str(R.string.busy_trimming)
             val result = withContext(Dispatchers.IO) {
                 val temps = mutableListOf<File>()
                 runCatching {
                     val cacheDir = getApplication<Application>().cacheDir
                     val wavSrc = if (srcIsM4a) {
-                        _busy.value = "正在解码音频…"
+                        _busy.value = str(R.string.busy_decoding)
                         File.createTempFile("trim_dec_", ".wav", cacheDir).also {
                             temps += it
                             AacCodec.decodeToWav(src, it)
                         }
                     } else src
 
-                    _busy.value = "正在剪裁…"
+                    _busy.value = str(R.string.busy_trimming)
                     when {
                         overwrite && targetFormat == SaveFormat.WAV -> {
                             val tmp = File(src.parentFile, src.name + ".tmp").also { temps += it }
                             WavFile.trim(wavSrc, tmp, startMs, endMs)
-                            if (!tmp.renameTo(src)) throw IOException("覆盖原文件失败")
+                            if (!tmp.renameTo(src)) throw IOException("Failed to overwrite file")
                             src
                         }
                         overwrite && targetFormat == SaveFormat.M4A -> {
                             val trimmedWav = File.createTempFile("trim_out_", ".wav", cacheDir).also { temps += it }
                             WavFile.trim(wavSrc, trimmedWav, startMs, endMs)
-                            _busy.value = "正在编码为 M4A…"
+                            _busy.value = str(R.string.busy_encoding_m4a)
                             val tmpM4a = File(src.parentFile, src.name + ".tmp").also { temps += it }
                             AacCodec.wavToM4a(trimmedWav, tmpM4a, bitrate = targetBitrateFor(trimmedWav)) { p ->
-                                _busy.value = "正在编码为 M4A… ${(p * 100).toInt()}%"
+                                _busy.value = str(R.string.busy_encoding_m4a_pct, (p * 100).toInt())
                             }
-                            if (!tmpM4a.renameTo(src)) throw IOException("覆盖原文件失败")
+                            if (!tmpM4a.renameTo(src)) throw IOException("Failed to overwrite file")
                             src
                         }
                         targetFormat == SaveFormat.WAV -> {
-                            val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + "_剪裁", "wav")
+                            val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + trimSuffix, "wav")
                             WavFile.trim(wavSrc, dst, startMs, endMs)
                             dst
                         }
                         else -> {
                             val trimmedWav = File.createTempFile("trim_out_", ".wav", cacheDir).also { temps += it }
                             WavFile.trim(wavSrc, trimmedWav, startMs, endMs)
-                            _busy.value = "正在编码为 M4A…"
-                            val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + "_剪裁", "m4a")
+                            _busy.value = str(R.string.busy_encoding_m4a)
+                            val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + trimSuffix, "m4a")
                             AacCodec.wavToM4a(trimmedWav, dst, bitrate = targetBitrateFor(trimmedWav)) { p ->
-                                _busy.value = "正在编码为 M4A… ${(p * 100).toInt()}%"
+                                _busy.value = str(R.string.busy_encoding_m4a_pct, (p * 100).toInt())
                             }
                             dst
                         }
@@ -392,11 +400,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             result
                 .onSuccess {
                     repo.notifyMediaScanner(it)
-                    toast("已保存：${it.name}")
+                    toast(str(R.string.toast_saved, it.name))
                     refresh()
                     onDone()
                 }
-                .onFailure { toast("剪裁失败：${it.message}") }
+                .onFailure { toast(str(R.string.toast_trim_failed, it.message ?: "")) }
         }
     }
 
@@ -404,13 +412,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun concat(files: List<File>, outputName: String, onDone: () -> Unit) {
         if (files.size < 2) {
-            toast("请至少选择 2 段录音")
+            toast(str(R.string.toast_concat_need_two))
             return
         }
         player.stop()
         val targetFormat = saveFormat.value
+        val mergePrefix = str(R.string.default_merge_prefix)
         viewModelScope.launch {
-            _busy.value = "正在准备拼接…"
+            _busy.value = str(R.string.busy_preparing_merge)
             val result = withContext(Dispatchers.IO) {
                 val temps = mutableListOf<File>()
                 runCatching {
@@ -419,7 +428,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         if (f.extension.equals("wav", ignoreCase = true)) {
                             f
                         } else {
-                            _busy.value = "正在解码第 ${idx + 1}/${files.size} 段…"
+                            _busy.value = str(R.string.busy_decoding_item, idx + 1, files.size)
                             File.createTempFile("concat_dec_${idx}_", ".wav", cacheDir).also {
                                 temps += it
                                 AacCodec.decodeToWav(f, it)
@@ -437,21 +446,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         ).also { cursorMs += durMs }
                     }
                     val name = outputName.ifBlank {
-                        "合并_" + LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
+                        mergePrefix + LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
                     }
                     if (targetFormat == SaveFormat.WAV) {
                         val dst = repo.uniqueFile(repo.dayDir(LocalDate.now()), name, "wav")
-                        WavFile.concat(wavSources, dst) { p -> _busy.value = "正在拼接… ${(p * 100).toInt()}%" }
+                        WavFile.concat(wavSources, dst) { p -> _busy.value = str(R.string.busy_merging_pct, (p * 100).toInt()) }
                         dst
                     } else {
                         val mergedWav = File.createTempFile("concat_out_", ".wav", cacheDir).also { temps += it }
-                        WavFile.concat(wavSources, mergedWav) { p -> _busy.value = "正在拼接… ${(p * 100).toInt()}%" }
-                        _busy.value = "正在编码为 M4A…"
+                        WavFile.concat(wavSources, mergedWav) { p -> _busy.value = str(R.string.busy_merging_pct, (p * 100).toInt()) }
+                        _busy.value = str(R.string.busy_encoding_m4a)
                         val dst = repo.uniqueFile(repo.dayDir(LocalDate.now()), name, "m4a")
                         AacCodec.wavToM4a(mergedWav, dst, bitrate = targetBitrateFor(mergedWav)) { p ->
-                            _busy.value = "正在编码为 M4A… ${(p * 100).toInt()}%"
+                            _busy.value = str(R.string.busy_encoding_m4a_pct, (p * 100).toInt())
                         }
-                        _busy.value = "正在写入章节信息…"
+                        _busy.value = str(R.string.busy_writing_chapters)
                         Mp4Chapters.writeChapters(dst, chapters)
                         dst
                     }
@@ -464,11 +473,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess {
                     repo.notifyMediaScanner(it)
                     settings.setLastMergedPath(it.absolutePath)
-                    toast("合并完成，已保存到今天：${it.name}")
+                    toast(str(R.string.toast_concat_done, it.name))
                     refresh()
                     onDone()
                 }
-                .onFailure { toast("拼接失败：${it.message}") }
+                .onFailure { toast(str(R.string.toast_concat_failed, it.message ?: "")) }
         }
     }
 

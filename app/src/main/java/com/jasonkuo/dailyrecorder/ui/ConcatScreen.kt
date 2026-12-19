@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.Recording
 import com.jasonkuo.dailyrecorder.data.SaveFormat
@@ -125,17 +127,21 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
         }
     }
 
+    val formatLabel = stringResource(saveFormat.labelRes)
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("合并录音") },
+                title = { Text(stringResource(R.string.concat_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
-                    if (selected.isNotEmpty()) TextButton(onClick = { selected.clear() }) { Text("清空已选") }
+                    if (selected.isNotEmpty()) TextButton(onClick = { selected.clear() }) {
+                        Text(stringResource(R.string.concat_clear_selected))
+                    }
                 },
             )
         },
@@ -162,7 +168,7 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "依次点击要合并的录音，序号即合并顺序",
+                    stringResource(R.string.concat_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -171,7 +177,7 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                     FilterChip(
                         selected = showAll,
                         onClick = { showAll = !showAll },
-                        label = { Text("所有日期") },
+                        label = { Text(stringResource(R.string.concat_all_dates)) },
                     )
                 }
             }
@@ -206,7 +212,7 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                 if (visibleDays.isEmpty()) {
                     item {
                         Text(
-                            "没有可用的录音",
+                            stringResource(R.string.concat_no_recordings),
                             modifier = Modifier.padding(16.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -219,7 +225,7 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                 outro = activeOutro,
                 selected = selected,
                 finalList = finalList,
-                saveFormatLabel = saveFormat.label,
+                saveFormatLabel = formatLabel,
                 onMerge = { showMergeDialog = true },
             )
         }
@@ -229,11 +235,17 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
         val defaultDate = remember {
             LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
         }
-        val chapterNote = if (saveFormat == SaveFormat.M4A) " · 自动写入文件名作为章节" else ""
+        val chapterNote = if (saveFormat == SaveFormat.M4A) stringResource(R.string.concat_dialog_chapter_note) else ""
+        val summary = stringResource(
+            R.string.concat_dialog_summary,
+            finalList.size,
+            formatDuration(finalList.sumOf { it.durationMs }),
+            formatLabel,
+        ) + chapterNote
         MergeNameDialog(
             initialDate = defaultDate,
             initialChapter = lastChapter,
-            summary = "共 ${finalList.size} 段 · 合计 ${formatDuration(finalList.sumOf { it.durationMs })} · ${saveFormat.label}$chapterNote",
+            summary = summary,
             onDismiss = { showMergeDialog = false },
             onConfirm = { fullName, chapter ->
                 showMergeDialog = false
@@ -246,7 +258,10 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
     pickerTarget?.let { target ->
         val currentPath = if (target == PickerTarget.INTRO) fixedIntroPath else fixedOutroPath
         RecordingPickerDialog(
-            title = if (target == PickerTarget.INTRO) "选择固定开头录音" else "选择固定结尾录音",
+            title = stringResource(
+                if (target == PickerTarget.INTRO) R.string.concat_pick_intro_title
+                else R.string.concat_pick_outro_title
+            ),
             days = days,
             currentPath = currentPath,
             onDismiss = { pickerTarget = null },
@@ -276,13 +291,13 @@ private fun FixedBookendsCard(
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
-                "固定开头 / 结尾（可选）",
+                stringResource(R.string.concat_bookends_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
             )
             BookendRow(
-                label = "开头",
+                label = stringResource(R.string.concat_intro),
                 recording = intro,
                 checked = useIntro,
                 onCheckedChange = onToggleIntro,
@@ -290,7 +305,7 @@ private fun FixedBookendsCard(
             )
             HorizontalDivider(Modifier.padding(horizontal = 4.dp))
             BookendRow(
-                label = "结尾",
+                label = stringResource(R.string.concat_outro),
                 recording = outro,
                 checked = useOutro,
                 onCheckedChange = onToggleOutro,
@@ -320,11 +335,11 @@ private fun BookendRow(
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.width(36.dp),
+            modifier = Modifier.width(44.dp),
         )
         Column(Modifier.weight(1f)) {
             Text(
-                recording?.name ?: "未设置",
+                recording?.name ?: stringResource(R.string.concat_not_set),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
@@ -343,7 +358,7 @@ private fun BookendRow(
             onClick = onPick,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         ) {
-            Text(if (recording != null) "更换" else "选择")
+            Text(stringResource(if (recording != null) R.string.concat_change else R.string.concat_pick))
         }
     }
 }
@@ -361,7 +376,7 @@ private fun RecordingPickerDialog(
         title = { Text(title) },
         text = {
             if (days.isEmpty()) {
-                Text("暂无可选录音", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.concat_picker_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     days.forEach { group ->
@@ -403,7 +418,7 @@ private fun RecordingPickerDialog(
                                 if (isSelected) {
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "当前",
+                                        stringResource(R.string.concat_picker_current),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
@@ -415,11 +430,11 @@ private fun RecordingPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         },
         dismissButton = {
             if (currentPath != null) {
-                TextButton(onClick = { onSelect(null) }) { Text("清除设置") }
+                TextButton(onClick = { onSelect(null) }) { Text(stringResource(R.string.concat_picker_clear)) }
             }
         },
     )
@@ -455,14 +470,14 @@ private fun SelectedPanel(
     Surface(tonalElevation = 3.dp, shadowElevation = 8.dp) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                if (finalList.isEmpty()) "尚未选择录音"
-                else "合并顺序：共 ${finalList.size} 段 · 合计 ${formatDuration(finalList.sumOf { it.durationMs })}",
+                if (finalList.isEmpty()) stringResource(R.string.concat_none_selected)
+                else stringResource(R.string.concat_order_summary, finalList.size, formatDuration(finalList.sumOf { it.durationMs })),
                 style = MaterialTheme.typography.titleSmall,
             )
             val rates = finalList.map { it.sampleRate to it.channels }.distinct()
             if (rates.size > 1) {
                 Text(
-                    "所选录音格式不同，将统一转换为第 1 段的格式（${finalList.first().sampleRate} Hz）",
+                    stringResource(R.string.concat_format_convert_hint, finalList.first().sampleRate),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
@@ -471,13 +486,13 @@ private fun SelectedPanel(
                 LazyColumn(Modifier.heightIn(max = 180.dp)) {
                     if (intro != null) {
                         item(key = "sel_intro") {
-                            FixedItemRow(tag = "开头", rec = intro)
+                            FixedItemRow(tag = stringResource(R.string.concat_intro), rec = intro)
                             HorizontalDivider()
                         }
                     }
                     itemsIndexed(selected, key = { _, r -> "sel_${r.path}" }) { i, rec ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${i + 1}.", modifier = Modifier.width(36.dp), style = MaterialTheme.typography.labelLarge)
+                            Text("${i + 1}.", modifier = Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge)
                             Column(Modifier.weight(1f)) {
                                 Text(rec.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
@@ -487,23 +502,23 @@ private fun SelectedPanel(
                                 )
                             }
                             IconButton(onClick = { selected.add(i - 1, selected.removeAt(i)) }, enabled = i > 0) {
-                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "上移")
+                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.concat_cd_move_up))
                             }
                             IconButton(
                                 onClick = { selected.add(i + 1, selected.removeAt(i)) },
                                 enabled = i < selected.size - 1,
                             ) {
-                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "下移")
+                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.concat_cd_move_down))
                             }
                             IconButton(onClick = { selected.removeAt(i) }) {
-                                Icon(Icons.Filled.Close, contentDescription = "移除")
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.concat_cd_remove))
                             }
                         }
                         HorizontalDivider()
                     }
                     if (outro != null) {
                         item(key = "sel_outro") {
-                            FixedItemRow(tag = "结尾", rec = outro)
+                            FixedItemRow(tag = stringResource(R.string.concat_outro), rec = outro)
                             HorizontalDivider()
                         }
                     }
@@ -515,7 +530,7 @@ private fun SelectedPanel(
                 enabled = finalList.size >= 2,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("开始合并（保存为 $saveFormatLabel 到今天）")
+                Text(stringResource(R.string.concat_start_btn, saveFormatLabel))
             }
         }
     }
@@ -526,11 +541,20 @@ private fun buildFormattedMergeName(date: String, chapter: String, title: String
     val ch = chapter.trim()
     val t = title.trim()
     val s = seq.trim()
-    return buildString {
-        append(d)
-        if (ch.isNotEmpty()) append("第").append(ch).append("章")
-        append(t)
-        if (s.isNotEmpty()) append("（").append(s).append("）")
+    return if (isChineseLocale()) {
+        buildString {
+            append(d)
+            if (ch.isNotEmpty()) append("第").append(ch).append("章")
+            append(t)
+            if (s.isNotEmpty()) append("（").append(s).append("）")
+        }
+    } else {
+        buildString {
+            append(d)
+            if (ch.isNotEmpty()) append("_Ch").append(ch)
+            if (t.isNotEmpty()) append("_").append(t)
+            if (s.isNotEmpty()) append("(").append(s).append(")")
+        }
     }
 }
 
@@ -595,7 +619,7 @@ private fun MergeNameDialog(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("保存合并录音", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.concat_dialog_title), style = MaterialTheme.typography.headlineSmall)
                     Text(
                         summary,
                         style = MaterialTheme.typography.bodySmall,
@@ -609,7 +633,7 @@ private fun MergeNameDialog(
                         OutlinedTextField(
                             value = date,
                             onValueChange = { date = it; syncFullName(d = it) },
-                            label = { Text("日期") },
+                            label = { Text(stringResource(R.string.concat_field_date)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1.4f),
@@ -617,7 +641,7 @@ private fun MergeNameDialog(
                         OutlinedTextField(
                             value = chapter,
                             onValueChange = { chapter = it; syncFullName(ch = it) },
-                            label = { Text("第几章") },
+                            label = { Text(stringResource(R.string.concat_field_chapter)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(0.9f),
@@ -625,7 +649,7 @@ private fun MergeNameDialog(
                         OutlinedTextField(
                             value = seq,
                             onValueChange = { seq = it; syncFullName(s = it) },
-                            label = { Text("序号") },
+                            label = { Text(stringResource(R.string.concat_field_seq)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(0.8f),
@@ -635,8 +659,8 @@ private fun MergeNameDialog(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it; syncFullName(t = it) },
-                        label = { Text("名称") },
-                        placeholder = { Text("输入本段名称") },
+                        label = { Text(stringResource(R.string.concat_field_title)) },
+                        placeholder = { Text(stringResource(R.string.concat_field_title_hint)) },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -653,7 +677,7 @@ private fun MergeNameDialog(
                     OutlinedTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
-                        label = { Text("完整文件名（可直接修改）") },
+                        label = { Text(stringResource(R.string.concat_field_fullname)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -670,13 +694,13 @@ private fun MergeNameDialog(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = onDismiss) { Text("取消") }
+                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
                         Spacer(Modifier.width(8.dp))
                         Button(
                             onClick = { onConfirm(fullName.trim(), chapter) },
                             enabled = fullName.isNotBlank(),
                         ) {
-                            Text("开始合并")
+                            Text(stringResource(R.string.concat_dialog_confirm))
                         }
                     }
                 }
@@ -694,7 +718,7 @@ private fun FixedItemRow(tag: String, rec: Recording) {
     ) {
         Text(
             tag,
-            modifier = Modifier.width(36.dp),
+            modifier = Modifier.width(40.dp),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
         )

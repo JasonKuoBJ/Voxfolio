@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +91,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.BtMicState
 import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
@@ -161,6 +163,7 @@ fun HomeScreen(
     }
 
     val permissions = remember { requiredPermissions() }
+    val micPermRequiredMsg = stringResource(R.string.home_permission_mic_required)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         vm.refreshBt()
         vm.refreshStorageAndList()
@@ -168,7 +171,7 @@ fun HomeScreen(
         pendingUseBt = null
         if (useBt != null) {
             if (hasPermission(context, Manifest.permission.RECORD_AUDIO)) vm.startRecording(useBt)
-            else vm.toast("需要麦克风权限才能录音")
+            else vm.toast(micPermRequiredMsg)
         }
     }
     LaunchedEffect(Unit) {
@@ -206,10 +209,10 @@ fun HomeScreen(
         topBar = {
             if (daySelectionMode) {
                 TopAppBar(
-                    title = { Text("已选 ${selectedGroups.size} 天") },
+                    title = { Text(stringResource(R.string.home_selected_days, selectedGroups.size)) },
                     navigationIcon = {
                         IconButton(onClick = ::exitDaySelection) {
-                            Icon(Icons.Filled.Close, contentDescription = "退出管理")
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.home_exit_manage))
                         }
                     },
                     actions = {
@@ -224,13 +227,13 @@ fun HomeScreen(
                             },
                             enabled = days.isNotEmpty(),
                         ) {
-                            Text(if (allDaysSelected) "取消全选" else "全选")
+                            Text(stringResource(if (allDaysSelected) R.string.common_deselect_all else R.string.common_select_all))
                         }
                     },
                 )
             } else {
                 TopAppBar(
-                    title = { Text("VoiceBind") },
+                    title = { Text(stringResource(R.string.app_name)) },
                 )
             }
         },
@@ -287,7 +290,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "按天浏览",
+                        stringResource(R.string.home_browse_by_day),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f),
@@ -300,7 +303,7 @@ fun HomeScreen(
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         ) {
-                            Text("管理")
+                            Text(stringResource(R.string.common_manage))
                         }
                     }
                 }
@@ -308,7 +311,7 @@ fun HomeScreen(
             if (days.isEmpty()) {
                 item {
                     Text(
-                        "还没有录音，点击上方红色按钮开始录制",
+                        stringResource(R.string.home_empty_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(20.dp),
                     )
@@ -342,9 +345,9 @@ fun HomeScreen(
     if (confirmDeleteDays) {
         val totalRecs = selectedGroups.sumOf { it.recordings.size }
         ConfirmDialog(
-            title = "批量删除日期目录",
-            message = "确定删除选中的 ${selectedGroups.size} 天（共 $totalRecs 条录音）吗？此操作无法撤销。",
-            confirmText = "删除",
+            title = stringResource(R.string.home_delete_days_title),
+            message = stringResource(R.string.home_delete_days_message, selectedGroups.size, totalRecs),
+            confirmText = stringResource(R.string.common_delete),
             onDismiss = { confirmDeleteDays = false },
             onConfirm = { vm.deleteDays(selectedGroups) { exitDaySelection() } },
         )
@@ -354,18 +357,17 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { showNoBtDialog = false },
             icon = { Icon(Icons.Filled.BluetoothDisabled, null) },
-            title = { Text("未检测到蓝牙麦克风") },
-            text = {
-                Text(
-                    "请先在蓝牙麦克风设备上开启配对，并在手机「设置 › 蓝牙」中完成连接。\n\n" +
-                        "也可以改用手机自带麦克风直接录音。"
-                )
-            },
+            title = { Text(stringResource(R.string.home_no_bt_title)) },
+            text = { Text(stringResource(R.string.home_no_bt_message)) },
             confirmButton = {
-                TextButton(onClick = { showNoBtDialog = false; openBtSettings() }) { Text("打开蓝牙设置") }
+                TextButton(onClick = { showNoBtDialog = false; openBtSettings() }) {
+                    Text(stringResource(R.string.home_no_bt_open_settings))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showNoBtDialog = false; requestStart(false) }) { Text("改用手机麦克风") }
+                TextButton(onClick = { showNoBtDialog = false; requestStart(false) }) {
+                    Text(stringResource(R.string.home_no_bt_use_phone))
+                }
             },
         )
     }
@@ -409,25 +411,28 @@ private fun RecorderPanel(
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
-                            micSource == MicSource.PHONE && !rec.isActive -> "手机自带麦克风"
-                            bt.available -> (bt.deviceName ?: "蓝牙麦克风")
-                            else -> "未连接蓝牙麦克风"
+                            micSource == MicSource.PHONE && !rec.isActive -> stringResource(R.string.home_mic_phone_title)
+                            bt.available -> (bt.deviceName ?: stringResource(R.string.home_mic_bt_default))
+                            else -> stringResource(R.string.home_mic_bt_disconnected)
                         },
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
                         when {
                             micSource == MicSource.PHONE && !rec.isActive ->
-                                if (bt.available) "已手动切换为手机麦克风（蓝牙设备已连接）" else "使用手机内置麦克风录音"
-                            bt.available -> "已连接蓝牙音频输入设备"
-                            else -> "请在系统蓝牙中连接任意蓝牙麦克风"
+                                stringResource(
+                                    if (bt.available) R.string.home_mic_phone_desc_bt_connected
+                                    else R.string.home_mic_phone_desc
+                                )
+                            bt.available -> stringResource(R.string.home_mic_bt_connected_desc)
+                            else -> stringResource(R.string.home_mic_bt_disconnected_desc)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (micSource == MicSource.BLUETOOTH && !bt.available && !rec.isActive) {
-                    TextButton(onClick = onOpenBtSettings) { Text("去连接") }
+                    TextButton(onClick = onOpenBtSettings) { Text(stringResource(R.string.home_connect_btn)) }
                 }
             }
 
@@ -440,14 +445,21 @@ private fun RecorderPanel(
             )
             Text(
                 when (rec.status) {
-                    Status.IDLE -> "就绪 · ${micSource.label} · ${audioQuality.label} · ${saveFormat.label}"
-                    Status.PREPARING -> if (rec.usingBluetooth) "正在连接蓝牙麦克风…" else "正在准备…"
+                    Status.IDLE -> stringResource(
+                        R.string.home_status_ready,
+                        stringResource(micSource.labelRes),
+                        stringResource(audioQuality.labelRes),
+                        stringResource(saveFormat.labelRes),
+                    )
+                    Status.PREPARING -> stringResource(
+                        if (rec.usingBluetooth) R.string.home_status_preparing_bt else R.string.home_status_preparing
+                    )
                     Status.RECORDING -> {
-                        val ch = if (rec.channels >= 2) "立体声" else "单声道"
-                        "录音中 · ${rec.deviceName ?: ""} · ${formatRate(rec.sampleRate)} · $ch"
+                        val ch = stringResource(if (rec.channels >= 2) R.string.common_stereo else R.string.common_mono)
+                        stringResource(R.string.home_status_recording, rec.deviceName ?: "", formatRate(rec.sampleRate), ch)
                     }
-                    Status.PAUSED -> "已暂停"
-                    Status.SAVING -> "正在保存为 M4A…"
+                    Status.PAUSED -> stringResource(R.string.home_status_paused)
+                    Status.SAVING -> stringResource(R.string.home_status_saving_m4a)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (rec.status == Status.RECORDING) MaterialTheme.colorScheme.primary
@@ -481,7 +493,7 @@ private fun RecorderPanel(
                     ) {
                         Icon(
                             if (rec.status == Status.RECORDING) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = "暂停/继续",
+                            contentDescription = stringResource(R.string.home_cd_pause_resume),
                         )
                     }
                     Button(
@@ -491,7 +503,7 @@ private fun RecorderPanel(
                         contentPadding = PaddingValues(0.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
                     ) {
-                        Icon(Icons.Filled.Stop, contentDescription = "停止", modifier = Modifier.size(36.dp), tint = Color.White)
+                        Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.home_cd_stop), modifier = Modifier.size(36.dp), tint = Color.White)
                     }
                 }
             }
@@ -503,7 +515,7 @@ private fun RecorderPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "录音音源：",
+                        stringResource(R.string.home_label_mic_source),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -511,7 +523,7 @@ private fun RecorderPanel(
                         FilterChip(
                             selected = micSource == src,
                             onClick = { onMicSourceChange(src) },
-                            label = { Text(src.label) },
+                            label = { Text(stringResource(src.labelRes)) },
                         )
                     }
                 }
@@ -520,7 +532,7 @@ private fun RecorderPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "声道模式：",
+                        stringResource(R.string.home_label_channel_mode),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -528,7 +540,7 @@ private fun RecorderPanel(
                         FilterChip(
                             selected = audioQuality == q,
                             onClick = { onAudioQualityChange(q) },
-                            label = { Text(q.label) },
+                            label = { Text(stringResource(q.labelRes)) },
                         )
                     }
                 }
@@ -537,7 +549,7 @@ private fun RecorderPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "保存格式：",
+                        stringResource(R.string.home_label_save_format),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -545,13 +557,13 @@ private fun RecorderPanel(
                         FilterChip(
                             selected = saveFormat == fmt,
                             onClick = { onFormatChange(fmt) },
-                            label = { Text(fmt.label) },
+                            label = { Text(stringResource(fmt.labelRes)) },
                         )
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    audioQuality.summary,
+                    stringResource(audioQuality.summaryRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -572,7 +584,7 @@ private fun RecordButton(onClick: () -> Unit) {
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
     ) {
-        Icon(Icons.Filled.Mic, contentDescription = "开始录音", modifier = Modifier.size(36.dp), tint = Color.White)
+        Icon(Icons.Filled.Mic, contentDescription = stringResource(R.string.home_cd_start_record), modifier = Modifier.size(36.dp), tint = Color.White)
     }
 }
 
@@ -590,15 +602,15 @@ private fun StoragePermissionBanner(onGrant: () -> Unit) {
             Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("保存到系统 Recordings 目录", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.home_storage_banner_title), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "开启「所有文件访问」权限后，录音将保存到 Recordings/每日录音，方便文件管理器查看且卸载不丢失。",
+                    stringResource(R.string.home_storage_banner_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = onGrant) { Text("去开启") }
+            TextButton(onClick = onGrant) { Text(stringResource(R.string.home_storage_banner_btn)) }
         }
     }
 }
@@ -631,8 +643,8 @@ private fun DayBatchActionBar(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Icon(Icons.Filled.Share, contentDescription = "分享", tint = shareColor, modifier = Modifier.size(22.dp))
-                Text("分享", style = MaterialTheme.typography.labelMedium, color = shareColor)
+                Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.common_share), tint = shareColor, modifier = Modifier.size(22.dp))
+                Text(stringResource(R.string.common_share), style = MaterialTheme.typography.labelMedium, color = shareColor)
             }
             Column(
                 modifier = Modifier
@@ -642,8 +654,8 @@ private fun DayBatchActionBar(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Icon(Icons.Filled.Delete, contentDescription = "删除", tint = deleteColor, modifier = Modifier.size(22.dp))
-                Text("删除", style = MaterialTheme.typography.labelMedium, color = deleteColor)
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.common_delete), tint = deleteColor, modifier = Modifier.size(22.dp))
+                Text(stringResource(R.string.common_delete), style = MaterialTheme.typography.labelMedium, color = deleteColor)
             }
         }
     }
@@ -703,7 +715,7 @@ private fun DayCard(
                 Column(Modifier.weight(1f)) {
                     Text(formatDay(group.day), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "${group.recordings.size} 条录音 · 共 ${formatDuration(group.totalDurationMs)}",
+                        stringResource(R.string.home_day_summary, group.recordings.size, formatDuration(group.totalDurationMs)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -731,7 +743,7 @@ private fun DayCard(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "最新合并：$lastMergedName",
+                            stringResource(R.string.home_latest_merged, lastMergedName),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,

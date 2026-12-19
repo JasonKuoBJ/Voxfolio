@@ -116,7 +116,7 @@ class RecordingService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 // startForegroundService 之后必须尽快调用 startForeground
-                if (!goForeground(if (_state.value.isActive) currentText() else "正在准备录音…")) {
+                if (!goForeground(if (_state.value.isActive) currentText() else getString(R.string.notif_preparing))) {
                     return START_NOT_STICKY
                 }
                 if (!_state.value.isActive) startRecording(intent.getBooleanExtra(EXTRA_USE_BT, true))
@@ -137,7 +137,7 @@ class RecordingService : Service() {
                 val ok = bt.routeToBluetooth()
                 val input = bt.findBluetoothInput()
                 if (!ok || input == null) {
-                    fail("无法切换到蓝牙麦克风。请确认蓝牙麦克风已连接手机，并且没有被其它应用占用。")
+                    fail(getString(R.string.err_bt_switch_failed))
                     return@launch
                 }
                 deviceName = input.productName?.toString()
@@ -158,7 +158,7 @@ class RecordingService : Service() {
                 throw e
             }
             if (!started) {
-                fail("麦克风初始化失败，请检查录音权限或是否有其它应用正在录音。")
+                fail(getString(R.string.err_mic_init_failed))
                 return@launch
             }
             recorder = r
@@ -166,7 +166,7 @@ class RecordingService : Service() {
                 status = Status.RECORDING,
                 file = file,
                 usingBluetooth = useBluetooth,
-                deviceName = deviceName ?: if (useBluetooth) "蓝牙麦克风" else "手机麦克风",
+                deviceName = deviceName ?: getString(if (useBluetooth) R.string.mic_bluetooth else R.string.mic_phone),
                 sampleRate = r.sampleRate,
                 channels = r.channels,
             )
@@ -183,7 +183,7 @@ class RecordingService : Service() {
             while (isActive) {
                 if (useBluetooth && tick % 10 == 0) {
                     warning = if (bt.findBluetoothInput() == null) {
-                        "蓝牙麦克风已断开，当前可能录到的是手机麦克风或静音"
+                        getString(R.string.warn_bt_disconnected)
                     } else null
                 }
                 val w = warning
@@ -216,7 +216,7 @@ class RecordingService : Service() {
                     f.delete()
                     f.parentFile?.let { dir -> if (dir.listFiles().isNullOrEmpty()) dir.delete() }
                 }
-                _state.value = RecorderState(error = "录音时间过短，未保存")
+                _state.value = RecorderState(error = getString(R.string.err_recording_too_short))
                 ServiceCompat.stopForeground(this@RecordingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return@launch
@@ -239,7 +239,7 @@ class RecordingService : Service() {
                 }
                 m4aResult
                     .onSuccess { savedFile = it }
-                    .onFailure { encodeError = "M4A 转换失败，已保留 WAV：${it.message}" }
+                    .onFailure { encodeError = getString(R.string.err_m4a_fallback, it.message ?: "") }
             }
             savedFile?.let { repo.notifyMediaScanner(it) }
             _state.value = RecorderState(lastSaved = savedFile, error = encodeError)
@@ -276,7 +276,7 @@ class RecordingService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "录音", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_recording), NotificationManager.IMPORTANCE_LOW)
             )
         }
     }
@@ -290,7 +290,7 @@ class RecordingService : Service() {
         )
         true
     } catch (e: Exception) {
-        _state.value = RecorderState(error = "无法启动录音服务：${e.message}")
+        _state.value = RecorderState(error = getString(R.string.err_service_start, e.message ?: ""))
         stopSelf()
         false
     }
@@ -298,10 +298,10 @@ class RecordingService : Service() {
     private fun currentText(): String {
         val s = _state.value
         return when (s.status) {
-            Status.PAUSED -> "已暂停 · ${s.deviceName ?: ""}"
-            Status.RECORDING -> "录音中 · ${s.deviceName ?: ""}"
-            Status.SAVING -> "正在保存为 M4A…"
-            else -> "正在准备录音…"
+            Status.PAUSED -> getString(R.string.notif_paused, s.deviceName ?: "")
+            Status.RECORDING -> getString(R.string.notif_recording, s.deviceName ?: "")
+            Status.SAVING -> getString(R.string.notif_saving_m4a)
+            else -> getString(R.string.notif_preparing)
         }
     }
 
@@ -333,12 +333,12 @@ class RecordingService : Service() {
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         when (_state.value.status) {
-            Status.RECORDING -> builder.addAction(0, "暂停", action(ACTION_PAUSE, 1))
-            Status.PAUSED -> builder.addAction(0, "继续", action(ACTION_RESUME, 2))
+            Status.RECORDING -> builder.addAction(0, getString(R.string.notif_action_pause), action(ACTION_PAUSE, 1))
+            Status.PAUSED -> builder.addAction(0, getString(R.string.notif_action_resume), action(ACTION_RESUME, 2))
             else -> {}
         }
         if (_state.value.status == Status.RECORDING || _state.value.status == Status.PAUSED) {
-            builder.addAction(0, "停止并保存", action(ACTION_STOP, 3))
+            builder.addAction(0, getString(R.string.notif_action_stop), action(ACTION_STOP, 3))
         }
         return builder.build()
     }

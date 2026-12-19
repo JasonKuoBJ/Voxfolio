@@ -6,28 +6,46 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val dayFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日 EEEE", Locale.CHINA)
-private val shortDayFormatter = DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.CHINA)
-private val compactDayFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日 EEE", Locale.CHINA)
-private val compactShortDayFormatter = DateTimeFormatter.ofPattern("M月d日 EEE", Locale.CHINA)
+private val zhDayFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日 EEEE", Locale.CHINA)
+private val zhShortDayFormatter = DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.CHINA)
+private val zhCompactDayFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日 EEE", Locale.CHINA)
+private val zhCompactShortDayFormatter = DateTimeFormatter.ofPattern("M月d日 EEE", Locale.CHINA)
+
+private val enDayFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy · EEEE", Locale.ENGLISH)
+private val enShortDayFormatter = DateTimeFormatter.ofPattern("MMM d · EEEE", Locale.ENGLISH)
+private val enCompactDayFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
+private val enCompactShortDayFormatter = DateTimeFormatter.ofPattern("MMM d · EEE", Locale.ENGLISH)
+
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val fullDateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
+fun isChineseLocale(): Boolean = Locale.getDefault().language == "zh"
+
 fun formatDay(day: LocalDate): String {
     val today = LocalDate.now()
+    val zh = isChineseLocale()
+    val todayWord = if (zh) "今天" else "Today"
+    val yesterdayWord = if (zh) "昨天" else "Yesterday"
+    val shortFmt = if (zh) zhShortDayFormatter else enShortDayFormatter
+    val fullFmt = if (zh) zhDayFormatter else enDayFormatter
     return when (day) {
-        today -> "今天 · " + day.format(shortDayFormatter)
-        today.minusDays(1) -> "昨天 · " + day.format(shortDayFormatter)
-        else -> if (day.year == today.year) day.format(shortDayFormatter) else day.format(dayFormatter)
+        today -> "$todayWord · " + day.format(shortFmt)
+        today.minusDays(1) -> "$yesterdayWord · " + day.format(shortFmt)
+        else -> if (day.year == today.year) day.format(shortFmt) else day.format(fullFmt)
     }
 }
 
 fun formatDayCompact(day: LocalDate): String {
     val today = LocalDate.now()
+    val zh = isChineseLocale()
+    val todayWord = if (zh) "今天" else "Today"
+    val yesterdayWord = if (zh) "昨天" else "Yesterday"
+    val shortFmt = if (zh) zhCompactShortDayFormatter else enCompactShortDayFormatter
+    val fullFmt = if (zh) zhCompactDayFormatter else enCompactDayFormatter
     return when (day) {
-        today -> "今天 · " + day.format(compactShortDayFormatter)
-        today.minusDays(1) -> "昨天 · " + day.format(compactShortDayFormatter)
-        else -> if (day.year == today.year) day.format(compactShortDayFormatter) else day.format(compactDayFormatter)
+        today -> "$todayWord · " + day.format(shortFmt)
+        today.minusDays(1) -> "$yesterdayWord · " + day.format(shortFmt)
+        else -> if (day.year == today.year) day.format(shortFmt) else day.format(fullFmt)
     }
 }
 
