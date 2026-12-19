@@ -230,7 +230,7 @@ fun HomeScreen(
                 )
             } else {
                 TopAppBar(
-                    title = { Text("每日录音") },
+                    title = { Text("VoiceBind") },
                 )
             }
         },

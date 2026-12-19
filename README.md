@@ -1,8 +1,8 @@
-# 每日录音 / DailyRecorder
+# VoiceBind（声册）
 
 <p align="center">
-  <strong>一款轻量、零第三方音频库的 Android 蓝牙麦克风录音与整理工具</strong><br/>
-  <strong>A lightweight, zero-third-party-audio-library Android voice recorder for Bluetooth &amp; built-in mics</strong>
+  <strong>一款轻量、零第三方音频库的 Android 录音与整理工具——录完即归档，剪裁拼接成章</strong><br/>
+  <strong>A lightweight, zero-third-party-audio-library Android voice recorder built for organizing, trimming, and binding clips into chaptered audio</strong>
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 ## 中文说明
 
-**每日录音 (DailyRecorder)** 是一款专为日常语音记录、播客/课程录制打造的 Android 应用。支持连接任意蓝牙麦克风（如 DJI Mic 2、蓝牙耳机等）或手动切换手机自带 / USB 麦克风录音，按天自动归类到系统 `Recordings` 目录，并内置剪裁、固定片头片尾合并、M4A 章节自动写入与批量管理功能。
+**VoiceBind（声册）** 是一款专为日常语音记录、播客/有声内容录制打造的 Android 应用。支持连接任意蓝牙麦克风（如 DJI Mic 2、蓝牙耳机等）或手动切换手机自带 / USB 麦克风录音，按天自动归类到系统 `Recordings` 目录，并内置波形剪裁、固定片头片尾合并、M4A 章节自动写入与批量管理功能。
 
 ### ✨ 核心功能
 
@@ -86,7 +86,7 @@ app/src/main/java/com/jasonkuo/dailyrecorder/
 
 ## English
 
-**DailyRecorder** is a lightweight Android recording and audio organization app built with **Kotlin + Jetpack Compose (Material 3)** and **zero third-party audio libraries**. It supports recording from any Bluetooth microphone (e.g., DJI Mic 2, Bluetooth headsets) or the phone's built-in / USB microphone, automatically organizes files by date in the public `Recordings` folder, and includes waveform trimming, ordered merging with optional fixed intro/outro clips, automatic M4A chapter markers, and batch management.
+**VoiceBind** is a lightweight Android recording and audio organization app built with **Kotlin + Jetpack Compose (Material 3)** and **zero third-party audio libraries**. It lets you record from any Bluetooth microphone (e.g., DJI Mic 2, Bluetooth headsets) or the phone's built-in / USB microphone, automatically organizes clips by date in the public `Recordings` folder, and binds them into clean, chaptered M4A files with waveform trimming, optional fixed intro/outro clips, and batch management.
 
 ### ✨ Features
 

@@ -326,7 +326,7 @@ class RecordingService : Service() {
         )
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle("每日录音")
+            .setContentTitle("VoiceBind")
             .setContentText(text)
             .setContentIntent(openApp)
             .setOngoing(true)
