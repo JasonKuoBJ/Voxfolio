@@ -28,22 +28,31 @@ enum class AudioQuality(
     val stereo: Boolean,
     val m4aBitrateMono: Int,
     val m4aBitrateStereo: Int,
-    @StringRes val summaryRes: Int,
+    @StringRes val m4aSummaryRes: Int,
+    @StringRes val wavSummaryRes: Int,
 ) {
     MONO(
         labelRes = R.string.quality_mono,
         stereo = false,
         m4aBitrateMono = 128_000,
         m4aBitrateStereo = 128_000,
-        summaryRes = R.string.quality_mono_summary,
+        m4aSummaryRes = R.string.quality_mono_summary_m4a,
+        wavSummaryRes = R.string.quality_mono_summary_wav,
     ),
     STEREO(
         labelRes = R.string.quality_stereo,
         stereo = true,
         m4aBitrateMono = 128_000,
         m4aBitrateStereo = 192_000,
-        summaryRes = R.string.quality_stereo_summary,
+        m4aSummaryRes = R.string.quality_stereo_summary_m4a,
+        wavSummaryRes = R.string.quality_stereo_summary_wav,
     );
+
+    @StringRes
+    fun summaryResFor(format: SaveFormat): Int = when (format) {
+        SaveFormat.M4A -> m4aSummaryRes
+        SaveFormat.WAV -> wavSummaryRes
+    }
 
     fun bitrateFor(sampleRate: Int, channels: Int): Int {
         // 蓝牙 8kHz / 16kHz 采样率较低，不需要过高的码率

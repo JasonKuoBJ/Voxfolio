@@ -31,8 +31,10 @@
     <string name="mic_chip_phone">Phone</string>
     <string name="quality_mono">Mono</string>
     <string name="quality_stereo">Stereo</string>
-    <string name="quality_mono_summary">Mono · Phone 48 kHz (~1.0 MB/min), BT 16 kHz (~0.5 MB/min)</string>
-    <string name="quality_stereo_summary">Stereo · 48 kHz (Phone/USB ~1.4 MB/min; BT falls back to mono)</string>
+    <string name="quality_mono_summary_m4a">Mono M4A · Phone 48 kHz (~1.0 MB/min), BT 16 kHz (~0.5 MB/min)</string>
+    <string name="quality_mono_summary_wav">Mono WAV lossless · Phone 48 kHz (~5.8 MB/min), BT 16 kHz (~1.9 MB/min)</string>
+    <string name="quality_stereo_summary_m4a">Stereo M4A · Phone/USB 48 kHz (~1.4 MB/min), BT falls back to mono</string>
+    <string name="quality_stereo_summary_wav">Stereo WAV lossless · Phone/USB 48 kHz (~11.5 MB/min), BT falls back to mono</string>
 
     <!-- Home Screen -->
     <string name="home_selected_days">%1$d days selected</string>

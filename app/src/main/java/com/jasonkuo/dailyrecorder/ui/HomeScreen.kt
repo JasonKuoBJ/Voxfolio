@@ -608,7 +608,7 @@ private fun RecorderPanel(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(audioQuality.summaryRes),
+                    stringResource(audioQuality.summaryResFor(saveFormat)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

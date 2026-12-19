@@ -31,8 +31,10 @@
     <string name="mic_chip_phone">手机</string>
     <string name="quality_mono">单声道</string>
     <string name="quality_stereo">双声道</string>
-    <string name="quality_mono_summary">单声道 · 手机 48 kHz（约 1.0 MB/分），蓝牙 16 kHz（约 0.5 MB/分）</string>
-    <string name="quality_stereo_summary">双声道立体声 · 48 kHz（手机/USB 支持，约 1.4 MB/分；蓝牙自动回落单声道）</string>
+    <string name="quality_mono_summary_m4a">单声道 M4A · 手机 48 kHz（约 1.0 MB/分），蓝牙 16 kHz（约 0.5 MB/分）</string>
+    <string name="quality_mono_summary_wav">单声道 WAV 无损 · 手机 48 kHz（约 5.8 MB/分），蓝牙 16 kHz（约 1.9 MB/分）</string>
+    <string name="quality_stereo_summary_m4a">双声道 M4A · 手机/USB 48 kHz（约 1.4 MB/分），蓝牙自动回落单声道</string>
+    <string name="quality_stereo_summary_wav">双声道 WAV 无损 · 手机/USB 48 kHz（约 11.5 MB/分），蓝牙自动回落单声道</string>
 
     <!-- Home Screen -->
     <string name="home_selected_days">已选 %1$d 天</string>
