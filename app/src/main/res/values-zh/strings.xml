@@ -20,6 +20,9 @@
     <string name="common_channels_fmt">%1$d 声道</string>
 
     <!-- Settings / Enums -->
+    <string name="lang_system">跟随系统</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_en">English</string>
     <string name="format_m4a">M4A (AAC)</string>
     <string name="format_wav">WAV</string>
     <string name="mic_bluetooth">蓝牙麦克风</string>
@@ -201,4 +204,21 @@
     <!-- Date labels -->
     <string name="date_today">今天</string>
     <string name="date_yesterday">昨天</string>
+
+    <!-- Settings & Updates -->
+    <string name="settings_title">设置</string>
+    <string name="settings_language">界面语言</string>
+    <string name="settings_version">版本与更新</string>
+    <string name="settings_current_version">当前版本：v%1$s</string>
+    <string name="settings_check_update">检查更新</string>
+    <string name="settings_checking">正在检查…</string>
+    <string name="update_title">发现新版本（%1$s）</string>
+    <string name="update_size_fmt">安装包大小：%1$s</string>
+    <string name="update_download_install">下载并安装</string>
+    <string name="update_open_github">去 GitHub</string>
+    <string name="update_later">稍后</string>
+    <string name="update_latest">当前已是最新版本（v%1$s）</string>
+    <string name="update_check_failed">检查更新失败：%1$s</string>
+    <string name="update_downloading">正在下载更新… %1$d%%</string>
+    <string name="update_download_failed">更新失败：%1$s</string>
 </resources>

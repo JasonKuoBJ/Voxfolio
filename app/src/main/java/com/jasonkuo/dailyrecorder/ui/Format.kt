@@ -14,7 +14,7 @@ private val zhCompactShortDayFormatter = DateTimeFormatter.ofPattern("M月d日 E
 private val enDayFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy · EEEE", Locale.ENGLISH)
 private val enShortDayFormatter = DateTimeFormatter.ofPattern("MMM d · EEEE", Locale.ENGLISH)
 private val enCompactDayFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
-private val enCompactShortDayFormatter = DateTimeFormatter.ofPattern("MMM d · EEE", Locale.ENGLISH)
+private val enCompactShortDayFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val fullDateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")

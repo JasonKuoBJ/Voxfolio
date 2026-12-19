@@ -7,6 +7,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+enum class AppLanguage(@StringRes val labelRes: Int) {
+    SYSTEM(R.string.lang_system),
+    ZH(R.string.lang_zh),
+    EN(R.string.lang_en),
+}
+
 enum class SaveFormat(val extension: String, @StringRes val labelRes: Int) {
     M4A("m4a", R.string.format_m4a),
     WAV("wav", R.string.format_wav),
@@ -60,6 +66,9 @@ class AppSettings(context: Context) {
     private val _audioQuality = MutableStateFlow(readAudioQuality())
     val audioQuality: StateFlow<AudioQuality> = _audioQuality.asStateFlow()
 
+    private val _appLanguage = MutableStateFlow(readLanguage())
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
+
     private val _fixedIntroPath = MutableStateFlow(prefs.getString(KEY_INTRO_PATH, null))
     val fixedIntroPath: StateFlow<String?> = _fixedIntroPath.asStateFlow()
 
@@ -91,6 +100,12 @@ class AppSettings(context: Context) {
     fun setAudioQuality(quality: AudioQuality) {
         prefs.edit().putString(KEY_QUALITY, quality.name).apply()
         _audioQuality.value = quality
+    }
+
+    fun setAppLanguage(lang: AppLanguage) {
+        // 使用 commit 确保 recreate() 立即读取到新语言
+        prefs.edit().putString(KEY_LANGUAGE, lang.name).commit()
+        _appLanguage.value = lang
     }
 
     fun setFixedIntro(path: String?) {
@@ -152,10 +167,15 @@ class AppSettings(context: Context) {
         runCatching { AudioQuality.valueOf(prefs.getString(KEY_QUALITY, AudioQuality.MONO.name)!!) }
             .getOrDefault(AudioQuality.MONO)
 
+    private fun readLanguage(): AppLanguage =
+        runCatching { AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, AppLanguage.SYSTEM.name)!!) }
+            .getOrDefault(AppLanguage.SYSTEM)
+
     companion object {
         private const val KEY_FORMAT = "save_format"
         private const val KEY_MIC_SOURCE = "mic_source"
         private const val KEY_QUALITY = "audio_quality"
+        private const val KEY_LANGUAGE = "app_language"
         private const val KEY_INTRO_PATH = "fixed_intro_path"
         private const val KEY_OUTRO_PATH = "fixed_outro_path"
         private const val KEY_USE_INTRO = "use_fixed_intro"
@@ -166,5 +186,6 @@ class AppSettings(context: Context) {
         /** 服务等非 UI 场景直接读取当前值。 */
         fun currentFormat(context: Context): SaveFormat = AppSettings(context).saveFormat.value
         fun currentQuality(context: Context): AudioQuality = AppSettings(context).audioQuality.value
+        fun currentLanguage(context: Context): AppLanguage = AppSettings(context).appLanguage.value
     }
 }

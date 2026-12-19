@@ -22,6 +22,7 @@ import com.jasonkuo.dailyrecorder.audio.BluetoothMicManager
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import com.jasonkuo.dailyrecorder.audio.WavRecorder
 import com.jasonkuo.dailyrecorder.data.AppSettings
+import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.data.RecordingRepository
 import com.jasonkuo.dailyrecorder.data.SaveFormat
 import kotlinx.coroutines.CancellationException
@@ -101,6 +102,10 @@ class RecordingService : Service() {
     private var recorder: WavRecorder? = null
     private var startJob: Job? = null
     private var tickerJob: Job? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
 
     override fun onCreate() {
         super.onCreate()

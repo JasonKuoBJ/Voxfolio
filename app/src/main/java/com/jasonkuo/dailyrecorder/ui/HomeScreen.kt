@@ -1,8 +1,9 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 
 package com.jasonkuo.dailyrecorder.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,19 +21,24 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -45,6 +51,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
@@ -58,10 +65,12 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
@@ -84,6 +93,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -93,9 +103,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.BtMicState
+import com.jasonkuo.dailyrecorder.data.AppLanguage
 import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.MicSource
+import com.jasonkuo.dailyrecorder.data.ReleaseInfo
 import com.jasonkuo.dailyrecorder.data.SaveFormat
 import com.jasonkuo.dailyrecorder.service.RecordingService
 import com.jasonkuo.dailyrecorder.service.RecordingService.Status
@@ -123,10 +135,15 @@ fun HomeScreen(
     val saveFormat by vm.saveFormat.collectAsStateWithLifecycle()
     val micSource by vm.micSource.collectAsStateWithLifecycle()
     val audioQuality by vm.audioQuality.collectAsStateWithLifecycle()
+    val appLanguage by vm.appLanguage.collectAsStateWithLifecycle()
     val hasPublicStorage by vm.hasPublicStorage.collectAsStateWithLifecycle()
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
+    val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
+    val checkingUpdate by vm.checkingUpdate.collectAsStateWithLifecycle()
     val snackbar = rememberMessageSnackbar(vm)
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    var showSettings by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -234,6 +251,25 @@ fun HomeScreen(
             } else {
                 TopAppBar(
                     title = { Text(stringResource(R.string.app_name)) },
+                    actions = {
+                        IconButton(onClick = { showSettings = true }) {
+                            Box {
+                                Icon(
+                                    Icons.Filled.Settings,
+                                    contentDescription = stringResource(R.string.settings_title),
+                                )
+                                if (availableUpdate != null) {
+                                    Box(
+                                        Modifier
+                                            .size(8.dp)
+                                            .align(Alignment.TopEnd)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.error)
+                                    )
+                                }
+                            }
+                        }
+                    },
                 )
             }
         },
@@ -350,6 +386,34 @@ fun HomeScreen(
             confirmText = stringResource(R.string.common_delete),
             onDismiss = { confirmDeleteDays = false },
             onConfirm = { vm.deleteDays(selectedGroups) { exitDaySelection() } },
+        )
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            currentLanguage = appLanguage,
+            currentVersion = vm.currentVersion,
+            checkingUpdate = checkingUpdate,
+            onSelectLanguage = { lang ->
+                if (lang != appLanguage) {
+                    vm.setAppLanguage(lang)
+                    showSettings = false
+                    (context as? Activity)?.recreate()
+                }
+            },
+            onCheckUpdate = { vm.checkForUpdates(silent = false) },
+            onDismiss = { showSettings = false },
+        )
+    }
+
+    availableUpdate?.let { release ->
+        UpdateAvailableDialog(
+            release = release,
+            onDownload = { vm.downloadAndInstallUpdate(context, release) },
+            onOpenGithub = {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl)))
+            },
+            onDismiss = vm::dismissUpdate,
         )
     }
 
@@ -509,67 +573,188 @@ private fun RecorderPanel(
             }
 
             if (!rec.isActive) {
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Spacer(Modifier.height(14.dp))
+                Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.home_label_mic_source),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    MicSource.entries.forEach { src ->
-                        FilterChip(
-                            selected = micSource == src,
-                            onClick = { onMicSourceChange(src) },
-                            label = { Text(stringResource(src.labelRes)) },
-                        )
+                    OptionRow(label = stringResource(R.string.home_label_mic_source)) {
+                        MicSource.entries.forEach { src ->
+                            FilterChip(
+                                selected = micSource == src,
+                                onClick = { onMicSourceChange(src) },
+                                label = { Text(stringResource(src.labelRes), maxLines = 1) },
+                            )
+                        }
+                    }
+                    OptionRow(label = stringResource(R.string.home_label_channel_mode)) {
+                        AudioQuality.entries.forEach { q ->
+                            FilterChip(
+                                selected = audioQuality == q,
+                                onClick = { onAudioQualityChange(q) },
+                                label = { Text(stringResource(q.labelRes), maxLines = 1) },
+                            )
+                        }
+                    }
+                    OptionRow(label = stringResource(R.string.home_label_save_format)) {
+                        SaveFormat.entries.forEach { fmt ->
+                            FilterChip(
+                                selected = saveFormat == fmt,
+                                onClick = { onFormatChange(fmt) },
+                                label = { Text(stringResource(fmt.labelRes), maxLines = 1) },
+                            )
+                        }
                     }
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.home_label_channel_mode),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    AudioQuality.entries.forEach { q ->
-                        FilterChip(
-                            selected = audioQuality == q,
-                            onClick = { onAudioQualityChange(q) },
-                            label = { Text(stringResource(q.labelRes)) },
-                        )
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.home_label_save_format),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    SaveFormat.entries.forEach { fmt ->
-                        FilterChip(
-                            selected = saveFormat == fmt,
-                            onClick = { onFormatChange(fmt) },
-                            label = { Text(stringResource(fmt.labelRes)) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     stringResource(audioQuality.summaryRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
     }
+}
+
+@Composable
+private fun OptionRow(
+    label: String,
+    content: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.width(74.dp),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsDialog(
+    currentLanguage: AppLanguage,
+    currentVersion: String,
+    checkingUpdate: Boolean,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onCheckUpdate: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.settings_language),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    AppLanguage.entries.forEach { lang ->
+                        FilterChip(
+                            selected = currentLanguage == lang,
+                            onClick = { onSelectLanguage(lang) },
+                            label = { Text(stringResource(lang.labelRes), maxLines = 1) },
+                        )
+                    }
+                }
+                HorizontalDivider()
+                Text(
+                    stringResource(R.string.settings_version),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    stringResource(R.string.settings_current_version, currentVersion),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedButton(
+                    onClick = onCheckUpdate,
+                    enabled = !checkingUpdate,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(
+                            if (checkingUpdate) R.string.settings_checking
+                            else R.string.settings_check_update
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
+    )
+}
+
+@Composable
+private fun UpdateAvailableDialog(
+    release: ReleaseInfo,
+    onDownload: () -> Unit,
+    onOpenGithub: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.update_title, release.tagName)) },
+        text = {
+            Column(
+                Modifier
+                    .heightIn(max = 300.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (release.apkSize > 0) {
+                    Text(
+                        stringResource(R.string.update_size_fmt, formatSize(release.apkSize)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (release.notes.isNotBlank()) {
+                    Text(release.notes, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            if (release.apkUrl != null) {
+                Button(onClick = onDownload) {
+                    Text(stringResource(R.string.update_download_install))
+                }
+            } else {
+                Button(onClick = onOpenGithub) {
+                    Text(stringResource(R.string.update_open_github))
+                }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (release.apkUrl != null) {
+                    TextButton(onClick = onOpenGithub) { Text(stringResource(R.string.update_open_github)) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) }
+            }
+        },
+    )
 }
 
 private fun formatRate(rate: Int): String =

@@ -20,10 +20,13 @@
     <string name="common_channels_fmt">%1$d channels</string>
 
     <!-- Settings / Enums -->
-    <string name="format_m4a">M4A (AAC)</string>
+    <string name="lang_system">System</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_en">English</string>
+    <string name="format_m4a">M4A</string>
     <string name="format_wav">WAV</string>
-    <string name="mic_bluetooth">Bluetooth Mic</string>
-    <string name="mic_phone">Phone Mic</string>
+    <string name="mic_bluetooth">Bluetooth</string>
+    <string name="mic_phone">Phone</string>
     <string name="quality_mono">Mono</string>
     <string name="quality_stereo">Stereo</string>
     <string name="quality_mono_summary">Mono · Phone 48 kHz (~1.0 MB/min), BT 16 kHz (~0.5 MB/min)</string>
@@ -103,8 +106,8 @@
     <string name="trim_keep_segment">Keep: %1$s</string>
     <string name="trim_preview_stop">Stop preview</string>
     <string name="trim_preview_start">Preview selection</string>
-    <string name="trim_overwrite">Overwrite original</string>
-    <string name="trim_save_copy">Save as new file</string>
+    <string name="trim_overwrite">Overwrite</string>
+    <string name="trim_save_copy">Save Copy</string>
     <string name="trim_overwrite_title">Overwrite Original</string>
     <string name="trim_overwrite_message">Only %1$s – %2$s will be kept. The rest of the original file will be permanently removed.</string>
     <string name="trim_overwrite_confirm">Overwrite</string>
@@ -201,4 +204,21 @@
     <!-- Date labels -->
     <string name="date_today">Today</string>
     <string name="date_yesterday">Yesterday</string>
+
+    <!-- Settings & Updates -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_current_version">Current version: v%1$s</string>
+    <string name="settings_check_update">Check for updates</string>
+    <string name="settings_checking">Checking…</string>
+    <string name="update_title">New Version Available (%1$s)</string>
+    <string name="update_size_fmt">APK size: %1$s</string>
+    <string name="update_download_install">Download &amp; Install</string>
+    <string name="update_open_github">GitHub</string>
+    <string name="update_later">Later</string>
+    <string name="update_latest">Already up to date (v%1$s)</string>
+    <string name="update_check_failed">Update check failed: %1$s</string>
+    <string name="update_downloading">Downloading update… %1$d%%</string>
+    <string name="update_download_failed">Update failed: %1$s</string>
 </resources>

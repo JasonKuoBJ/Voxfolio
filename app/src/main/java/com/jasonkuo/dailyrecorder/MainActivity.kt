@@ -1,5 +1,6 @@
 package com.jasonkuo.dailyrecorder
 
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -26,6 +27,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.ui.AppViewModel
 import com.jasonkuo.dailyrecorder.ui.ConcatScreen
 import com.jasonkuo.dailyrecorder.ui.DayScreen
@@ -36,6 +38,10 @@ import java.io.File
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

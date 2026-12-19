@@ -14,13 +14,17 @@ import com.jasonkuo.dailyrecorder.audio.BluetoothMicManager
 import com.jasonkuo.dailyrecorder.audio.BtMicState
 import com.jasonkuo.dailyrecorder.audio.Mp4Chapters
 import com.jasonkuo.dailyrecorder.audio.WavFile
+import com.jasonkuo.dailyrecorder.data.AppLanguage
 import com.jasonkuo.dailyrecorder.data.AppSettings
 import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
+import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.data.MicSource
 import com.jasonkuo.dailyrecorder.data.Recording
 import com.jasonkuo.dailyrecorder.data.RecordingRepository
+import com.jasonkuo.dailyrecorder.data.ReleaseInfo
 import com.jasonkuo.dailyrecorder.data.SaveFormat
+import com.jasonkuo.dailyrecorder.data.UpdateChecker
 import com.jasonkuo.dailyrecorder.service.RecordingService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -50,12 +54,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val saveFormat: StateFlow<SaveFormat> = settings.saveFormat
     val micSource: StateFlow<MicSource> = settings.micSource
     val audioQuality: StateFlow<AudioQuality> = settings.audioQuality
+    val appLanguage: StateFlow<AppLanguage> = settings.appLanguage
     val fixedIntroPath: StateFlow<String?> = settings.fixedIntroPath
     val fixedOutroPath: StateFlow<String?> = settings.fixedOutroPath
     val useFixedIntro: StateFlow<Boolean> = settings.useFixedIntro
     val useFixedOutro: StateFlow<Boolean> = settings.useFixedOutro
     val lastChapter: StateFlow<String> = settings.lastChapter
     val lastMergedPath: StateFlow<String?> = settings.lastMergedPath
+
+    private val _availableUpdate = MutableStateFlow<ReleaseInfo?>(null)
+    val availableUpdate: StateFlow<ReleaseInfo?> = _availableUpdate.asStateFlow()
+
+    private val _checkingUpdate = MutableStateFlow(false)
+    val checkingUpdate: StateFlow<Boolean> = _checkingUpdate.asStateFlow()
+
+    val currentVersion: String = UpdateChecker.currentVersion(app)
 
     private val _days = MutableStateFlow<List<DayGroup>>(emptyList())
     val days: StateFlow<List<DayGroup>> = _days.asStateFlow()
@@ -76,10 +89,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val player = AudioPlayer(app, viewModelScope) { toast(it) }
 
     private fun str(resId: Int, vararg args: Any): String =
-        getApplication<Application>().getString(resId, *args)
+        LocaleHelper.wrapContext(getApplication()).getString(resId, *args)
 
     init {
         bt.startMonitoring()
+        checkForUpdates(silent = true)
         viewModelScope.launch {
             recorderState.map { it.status to it.file }.distinctUntilChanged().collect { refresh() }
         }
@@ -111,6 +125,56 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAudioQuality(quality: AudioQuality) {
         settings.setAudioQuality(quality)
+    }
+
+    fun setAppLanguage(lang: AppLanguage) {
+        settings.setAppLanguage(lang)
+    }
+
+    fun dismissUpdate() {
+        _availableUpdate.value = null
+    }
+
+    fun checkForUpdates(silent: Boolean) {
+        if (_checkingUpdate.value) return
+        viewModelScope.launch {
+            _checkingUpdate.value = true
+            val result = withContext(Dispatchers.IO) { runCatching { UpdateChecker.fetchLatest() } }
+            _checkingUpdate.value = false
+            result
+                .onSuccess { release ->
+                    if (UpdateChecker.isNewer(release.versionName, currentVersion)) {
+                        _availableUpdate.value = release
+                    } else if (!silent) {
+                        toast(str(R.string.update_latest, currentVersion))
+                    }
+                }
+                .onFailure {
+                    if (!silent) toast(str(R.string.update_check_failed, it.message ?: ""))
+                }
+        }
+    }
+
+    fun downloadAndInstallUpdate(context: Context, release: ReleaseInfo) {
+        val url = release.apkUrl ?: return
+        viewModelScope.launch {
+            _busy.value = str(R.string.update_downloading, 0)
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    UpdateChecker.downloadApk(context, url) { p ->
+                        _busy.value = str(R.string.update_downloading, (p * 100).toInt())
+                    }
+                }
+            }
+            _busy.value = null
+            result
+                .onSuccess { apk ->
+                    _availableUpdate.value = null
+                    runCatching { UpdateChecker.installApk(context, apk) }
+                        .onFailure { toast(str(R.string.update_download_failed, it.message ?: "")) }
+                }
+                .onFailure { toast(str(R.string.update_download_failed, it.message ?: "")) }
+        }
     }
 
     fun setFixedIntro(path: String?) = settings.setFixedIntro(path)

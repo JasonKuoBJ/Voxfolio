@@ -335,7 +335,8 @@ private fun BookendRow(
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.width(44.dp),
+            maxLines = 1,
+            modifier = Modifier.width(48.dp),
         )
         Column(Modifier.weight(1f)) {
             Text(
@@ -633,23 +634,23 @@ private fun MergeNameDialog(
                         OutlinedTextField(
                             value = date,
                             onValueChange = { date = it; syncFullName(d = it) },
-                            label = { Text(stringResource(R.string.concat_field_date)) },
+                            label = { Text(stringResource(R.string.concat_field_date), maxLines = 1) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1.4f),
+                            modifier = Modifier.weight(1.25f),
                         )
                         OutlinedTextField(
                             value = chapter,
                             onValueChange = { chapter = it; syncFullName(ch = it) },
-                            label = { Text(stringResource(R.string.concat_field_chapter)) },
+                            label = { Text(stringResource(R.string.concat_field_chapter), maxLines = 1) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(0.9f),
+                            modifier = Modifier.weight(0.95f),
                         )
                         OutlinedTextField(
                             value = seq,
                             onValueChange = { seq = it; syncFullName(s = it) },
-                            label = { Text(stringResource(R.string.concat_field_seq)) },
+                            label = { Text(stringResource(R.string.concat_field_seq), maxLines = 1) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(0.8f),
@@ -718,7 +719,8 @@ private fun FixedItemRow(tag: String, rec: Recording) {
     ) {
         Text(
             tag,
-            modifier = Modifier.width(40.dp),
+            modifier = Modifier.width(48.dp),
+            maxLines = 1,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
         )
