@@ -227,6 +227,10 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="settings_orientation">Screen Rotation</string>
+    <string name="orientation_auto">Auto</string>
+    <string name="orientation_portrait">Portrait</string>
+    <string name="orientation_landscape">Landscape</string>
     <string name="all_search_hint">Search recordings…</string>
     <string name="all_filter_all">All</string>
     <string name="all_filter_m4a">M4A</string>

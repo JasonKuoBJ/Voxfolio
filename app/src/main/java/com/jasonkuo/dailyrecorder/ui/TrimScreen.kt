@@ -14,10 +14,12 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,6 +71,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jasonkuo.dailyrecorder.R
@@ -204,21 +208,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
             return@Scaffold
         }
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(file.nameWithoutExtension, style = MaterialTheme.typography.titleLarge)
-            Text(
-                stringResource(R.string.trim_total_duration, formatPrecise(duration), file.extension.uppercase()),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            // 缩放工具栏
+        val waveformSection: @Composable (Dp) -> Unit = { waveHeight ->
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -267,7 +257,6 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 )
             }
 
-            // 选中移动轴时的实时浮标提示
             Box(Modifier.fillMaxWidth()) {
                 InteractiveWaveform(
                     peaks = peaks,
@@ -282,7 +271,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                         zoom = newZoom
                         viewStart = newStart
                     },
-                    modifier = Modifier.fillMaxWidth().height(176.dp),
+                    modifier = Modifier.fillMaxWidth().height(waveHeight),
                 )
                 if (loadingPeaks) {
                     CircularProgressIndicator(
@@ -313,7 +302,6 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 }
             }
 
-            // 放大时显示全局缩略滚动条
             if (zoom > 1.01f) {
                 OverviewBar(
                     range = range,
@@ -340,8 +328,9 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 },
                 valueRange = 0f..1f,
             )
+        }
 
-            // 起点 / 终点卡片（点击可选中并定位到对应移动轴）
+        val controlsSection: @Composable () -> Unit = {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -395,6 +384,65 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.trim_save_copy))
+                }
+            }
+        }
+
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val isWide = maxWidth >= 600.dp
+            if (isWide) {
+                val waveHeight = if (maxHeight < 460.dp) 136.dp else 210.dp
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1.25f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            file.nameWithoutExtension,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            stringResource(R.string.trim_total_duration, formatPrecise(duration), file.extension.uppercase()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        waveformSection(waveHeight)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        controlsSection()
+                    }
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(file.nameWithoutExtension, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        stringResource(R.string.trim_total_duration, formatPrecise(duration), file.extension.uppercase()),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    waveformSection(176.dp)
+                    controlsSection()
                 }
             }
         }

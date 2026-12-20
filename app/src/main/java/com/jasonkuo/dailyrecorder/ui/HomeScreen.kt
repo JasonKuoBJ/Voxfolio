@@ -20,12 +20,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -106,6 +109,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.BtMicState
 import com.jasonkuo.dailyrecorder.data.AppLanguage
+import com.jasonkuo.dailyrecorder.data.AppOrientation
 import com.jasonkuo.dailyrecorder.data.AppThemeMode
 import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
@@ -141,6 +145,7 @@ fun HomeScreen(
     val audioQuality by vm.audioQuality.collectAsStateWithLifecycle()
     val appLanguage by vm.appLanguage.collectAsStateWithLifecycle()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+    val orientation by vm.orientation.collectAsStateWithLifecycle()
     val hasPublicStorage by vm.hasPublicStorage.collectAsStateWithLifecycle()
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
     val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
@@ -292,140 +297,170 @@ fun HomeScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        LazyColumn(contentPadding = padding) {
-            if (!hasPublicStorage && !daySelectionMode) {
-                item {
-                    StoragePermissionBanner(onGrant = openStorageSettings)
+        val onRecordAction: () -> Unit = {
+            when (micSource) {
+                MicSource.PHONE -> requestStart(false)
+                MicSource.BLUETOOTH -> {
+                    if (bt.available) requestStart(true) else showNoBtDialog = true
                 }
             }
-            if (!daySelectionMode) {
-                item {
-                    RecorderPanel(
-                        rec = rec,
-                        bt = bt,
-                        micSource = micSource,
-                        onMicSourceChange = vm::setMicSource,
-                        audioQuality = audioQuality,
-                        onAudioQualityChange = vm::setAudioQuality,
-                        saveFormat = saveFormat,
-                        onFormatChange = vm::setSaveFormat,
-                        onRecord = {
-                            when (micSource) {
-                                MicSource.PHONE -> requestStart(false)
-                                MicSource.BLUETOOTH -> {
-                                    if (bt.available) requestStart(true) else showNoBtDialog = true
-                                }
-                            }
-                        },
-                        onStop = vm::stopRecording,
-                        onPause = vm::pauseRecording,
-                        onResume = vm::resumeRecording,
-                        onOpenBtSettings = openBtSettings,
-                    )
-                }
-            }
-            if (days.isNotEmpty() && !daySelectionMode) {
-                item {
-                    val totalCount = days.sumOf { it.recordings.size }
-                    val totalDur = days.sumOf { it.totalDurationMs }
-                    Card(
-                        onClick = onOpenAll,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val isWide = maxWidth >= 600.dp
+            val isShort = maxHeight < 520.dp
+
+            if (isWide && !daySelectionMode) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier
+                            .weight(0.46f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 16.dp),
                     ) {
-                        Row(
-                            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Filled.LibraryMusic,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(20.dp),
-                                )
+                        if (!hasPublicStorage) {
+                            StoragePermissionBanner(onGrant = openStorageSettings)
+                        }
+                        RecorderPanel(
+                            rec = rec,
+                            bt = bt,
+                            micSource = micSource,
+                            onMicSourceChange = vm::setMicSource,
+                            audioQuality = audioQuality,
+                            onAudioQualityChange = vm::setAudioQuality,
+                            saveFormat = saveFormat,
+                            onFormatChange = vm::setSaveFormat,
+                            onRecord = onRecordAction,
+                            onStop = vm::stopRecording,
+                            onPause = vm::pauseRecording,
+                            onResume = vm::resumeRecording,
+                            onOpenBtSettings = openBtSettings,
+                            compact = isShort,
+                        )
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(0.54f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                    ) {
+                        if (days.isNotEmpty()) {
+                            item {
+                                AllRecordingsEntryCard(days = days, onClick = onOpenAll)
                             }
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
+                        }
+                        item {
+                            ByDayHeader(
+                                hasDays = days.isNotEmpty(),
+                                selectionMode = false,
+                                onStartManage = {
+                                    daySelectionMode = true
+                                    selectedDays.clear()
+                                },
+                            )
+                        }
+                        if (days.isEmpty()) {
+                            item {
                                 Text(
-                                    stringResource(R.string.all_recordings_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    stringResource(R.string.home_day_summary, totalCount, formatDuration(totalDur)),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    stringResource(R.string.home_empty_hint),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(20.dp),
                                 )
                             }
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        }
+                        items(days, key = { it.day.toString() }) { group ->
+                            val lastMergedInDay = lastMergedPath?.let { path ->
+                                group.recordings.firstOrNull { it.path == path }
+                            }
+                            DayCard(
+                                group = group,
+                                lastMergedName = lastMergedInDay?.name,
+                                selectionMode = false,
+                                selected = false,
+                                onClick = { onOpenDay(group.day) },
+                                onLongClick = {
+                                    daySelectionMode = true
+                                    selectedDays.clear()
+                                    selectedDays.add(group.day)
+                                },
+                            )
                         }
                     }
                 }
-            }
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.home_browse_by_day),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f),
-                    )
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    if (!hasPublicStorage && !daySelectionMode) {
+                        item {
+                            StoragePermissionBanner(onGrant = openStorageSettings)
+                        }
+                    }
+                    if (!daySelectionMode) {
+                        item {
+                            RecorderPanel(
+                                rec = rec,
+                                bt = bt,
+                                micSource = micSource,
+                                onMicSourceChange = vm::setMicSource,
+                                audioQuality = audioQuality,
+                                onAudioQualityChange = vm::setAudioQuality,
+                                saveFormat = saveFormat,
+                                onFormatChange = vm::setSaveFormat,
+                                onRecord = onRecordAction,
+                                onStop = vm::stopRecording,
+                                onPause = vm::pauseRecording,
+                                onResume = vm::resumeRecording,
+                                onOpenBtSettings = openBtSettings,
+                            )
+                        }
+                    }
                     if (days.isNotEmpty() && !daySelectionMode) {
-                        TextButton(
-                            onClick = {
+                        item {
+                            AllRecordingsEntryCard(days = days, onClick = onOpenAll)
+                        }
+                    }
+                    item {
+                        ByDayHeader(
+                            hasDays = days.isNotEmpty(),
+                            selectionMode = daySelectionMode,
+                            onStartManage = {
                                 daySelectionMode = true
                                 selectedDays.clear()
                             },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text(stringResource(R.string.common_manage))
+                        )
+                    }
+                    if (days.isEmpty()) {
+                        item {
+                            Text(
+                                stringResource(R.string.home_empty_hint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(20.dp),
+                            )
                         }
                     }
-                }
-            }
-            if (days.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.home_empty_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(20.dp),
-                    )
-                }
-            }
-            items(days, key = { it.day.toString() }) { group ->
-                val lastMergedInDay = lastMergedPath?.let { path ->
-                    group.recordings.firstOrNull { it.path == path }
-                }
-                DayCard(
-                    group = group,
-                    lastMergedName = lastMergedInDay?.name,
-                    selectionMode = daySelectionMode,
-                    selected = group.day in selectedDays,
-                    onClick = {
-                        if (daySelectionMode) toggleDay(group.day) else onOpenDay(group.day)
-                    },
-                    onLongClick = {
-                        if (!daySelectionMode) {
-                            daySelectionMode = true
-                            selectedDays.clear()
-                            selectedDays.add(group.day)
+                    items(days, key = { it.day.toString() }) { group ->
+                        val lastMergedInDay = lastMergedPath?.let { path ->
+                            group.recordings.firstOrNull { it.path == path }
                         }
-                    },
-                )
+                        DayCard(
+                            group = group,
+                            lastMergedName = lastMergedInDay?.name,
+                            selectionMode = daySelectionMode,
+                            selected = group.day in selectedDays,
+                            onClick = {
+                                if (daySelectionMode) toggleDay(group.day) else onOpenDay(group.day)
+                            },
+                            onLongClick = {
+                                if (!daySelectionMode) {
+                                    daySelectionMode = true
+                                    selectedDays.clear()
+                                    selectedDays.add(group.day)
+                                }
+                            },
+                        )
+                    }
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
             }
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 
@@ -444,6 +479,7 @@ fun HomeScreen(
         SettingsDialog(
             currentLanguage = appLanguage,
             currentThemeMode = themeMode,
+            currentOrientation = orientation,
             currentVersion = vm.currentVersion,
             checkingUpdate = checkingUpdate,
             onSelectLanguage = { lang ->
@@ -454,6 +490,7 @@ fun HomeScreen(
                 }
             },
             onSelectThemeMode = vm::setThemeMode,
+            onSelectOrientation = vm::setOrientation,
             onCheckUpdate = { vm.checkForUpdates(silent = false) },
             onDismiss = { showSettings = false },
         )
@@ -504,6 +541,80 @@ fun HomeScreen(
 }
 
 @Composable
+private fun AllRecordingsEntryCard(days: List<DayGroup>, onClick: () -> Unit) {
+    val totalCount = days.sumOf { it.recordings.size }
+    val totalDur = days.sumOf { it.totalDurationMs }
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.LibraryMusic,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.all_recordings_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    stringResource(R.string.home_day_summary, totalCount, formatDuration(totalDur)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun ByDayHeader(
+    hasDays: Boolean,
+    selectionMode: Boolean,
+    onStartManage: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.home_browse_by_day),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        if (hasDays && !selectionMode) {
+            TextButton(
+                onClick = onStartManage,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(stringResource(R.string.common_manage))
+            }
+        }
+    }
+}
+
+@Composable
 private fun RecorderPanel(
     rec: RecordingService.RecorderState,
     bt: BtMicState,
@@ -518,10 +629,14 @@ private fun RecorderPanel(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onOpenBtSettings: () -> Unit,
+    compact: Boolean = false,
 ) {
-    ElevatedCard(Modifier.fillMaxWidth().padding(16.dp)) {
+    val cardPad = if (compact) 12.dp else 16.dp
+    val innerPad = if (compact) 14.dp else 20.dp
+    val sectionGap = if (compact) 10.dp else 20.dp
+    ElevatedCard(Modifier.fillMaxWidth().padding(cardPad)) {
         Column(
-            Modifier.fillMaxWidth().padding(20.dp),
+            Modifier.fillMaxWidth().padding(innerPad),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // 麦克风状态
@@ -566,10 +681,10 @@ private fun RecorderPanel(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(sectionGap))
             Text(
                 formatDuration(rec.elapsedMs),
-                style = MaterialTheme.typography.displayMedium,
+                style = if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Light,
             )
@@ -717,10 +832,12 @@ private fun OptionRow(
 private fun SettingsDialog(
     currentLanguage: AppLanguage,
     currentThemeMode: AppThemeMode,
+    currentOrientation: AppOrientation,
     currentVersion: String,
     checkingUpdate: Boolean,
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    onSelectOrientation: (AppOrientation) -> Unit,
     onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -728,7 +845,10 @@ private fun SettingsDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
                     stringResource(R.string.settings_language),
                     style = MaterialTheme.typography.labelLarge,
@@ -761,6 +881,24 @@ private fun SettingsDialog(
                             selected = currentThemeMode == mode,
                             onClick = { onSelectThemeMode(mode) },
                             label = { Text(stringResource(mode.labelRes), maxLines = 1) },
+                        )
+                    }
+                }
+                HorizontalDivider()
+                Text(
+                    stringResource(R.string.settings_orientation),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    AppOrientation.entries.forEach { ori ->
+                        FilterChip(
+                            selected = currentOrientation == ori,
+                            onClick = { onSelectOrientation(ori) },
+                            label = { Text(stringResource(ori.labelRes), maxLines = 1) },
                         )
                     }
                 }

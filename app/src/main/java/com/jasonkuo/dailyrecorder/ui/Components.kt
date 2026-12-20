@@ -71,6 +71,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -99,6 +100,7 @@ fun RecordingRow(
     isLastMerged: Boolean = false,
     selectionMode: Boolean = false,
     selected: Boolean = false,
+    horizontalPadding: Dp = 16.dp,
     onToggleSelect: () -> Unit = {},
     onLongClick: () -> Unit = {},
     onToggle: () -> Unit,
@@ -139,7 +141,7 @@ fun RecordingRow(
         } else null,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = horizontalPadding, vertical = 6.dp)
             .combinedClickable(
                 onClick = { if (selectionMode) onToggleSelect() },
                 onLongClick = { if (!selectionMode) onLongClick() },

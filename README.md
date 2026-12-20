@@ -20,7 +20,7 @@
 - **浏览、播放与存储**：授权「所有文件访问」后保存至 `/Recordings/每日录音/yyyy-MM-dd/`（卸载不丢失）；支持**按天分组**与**全部录音**平铺浏览（支持文件名搜索与 M4A / WAV 筛选）、按天与按文件批量管理；内置播放器支持 `1.0× / 1.5× / 2.0×` 倍速、`±15s` 快进/快退以及 M4A 章节一键跳转。
 - **高速剪裁**：支持 WAV / M4A 秒开加载与最高 20× 波形缩放平移；起点/终点选中高亮，支持 `±0.3s` / `±1s` 微调及长按连续调节；M4A 剪裁无损直拷、瞬间保存。
 - **合并与章节**：支持跨天混拼、可选固定片头/片尾、章节命名模板；同参数 M4A 支持无损高速直拼，合并时自动把每段原文件名写入章节信息，最新合并文件高亮标记。
-- **外观、语言与更新**：支持明暗两种配色（跟随系统或在设置中手动切换浅色 / 深色，兼容 Material You 动态取色）；支持中英文自动跟随系统或手动切换；支持检查并多线路自动回退下载 GitHub 新版本。
+- **外观、横屏、语言与更新**：支持明暗两种配色（跟随系统或手动切换浅色 / 深色，兼容 Material You 动态取色）；支持手机横屏与平板双栏自适应布局，可在设置中自由选择自动旋转 / 锁定竖屏 / 锁定横屏；支持中英文自动跟随系统或手动切换；支持检查并多线路自动回退下载 GitHub 新版本。
 
 ### 安装
 
@@ -55,7 +55,7 @@ A clean Android voice recorder and clip organizer with Bluetooth/built-in mic su
 - **Organization & Playback**: Saves to `/Recordings/每日录音/yyyy-MM-dd/` (persists across uninstalls); browse **By Day** or in a flat **All Recordings** view with filename search and M4A/WAV filtering; built-in player supports `1.0× / 1.5× / 2.0×` speed, `±15s` skip, and M4A chapter jumping.
 - **Fast Trimming**: Instant opening for long WAV/M4A files, up to 20× pinch/button waveform zoom & pan, active handle highlights, `±0.3s` / `±1s` nudging with hold-to-repeat, and lossless instant M4A trimming.
 - **Merging & Chapters**: Merge mixed WAV/M4A clips across days with optional fixed intro/outro and filename templates; lossless fast packet-concat for matching M4A clips; embeds each clip's filename as M4A chapters (QuickTime + Nero) and highlights the latest merged file.
-- **Theme, Language & Updates**: Light and Dark themes (follow system or manually switch in Settings, with Material You dynamic colors); follows system language (Chinese / English) with manual switching in Settings; checks and downloads updates from GitHub Releases with automatic mirror fallback.
+- **Theme, Layout, Language & Updates**: Light and Dark themes (follow system or manually switch in Settings, with Material You dynamic colors); responsive two-pane landscape & tablet layouts with customizable Auto / Portrait / Landscape rotation in Settings; Chinese / English language switching; GitHub Releases updates with automatic mirror fallback.
 
 ### Install
 

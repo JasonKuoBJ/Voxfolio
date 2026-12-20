@@ -15,6 +15,7 @@ import com.jasonkuo.dailyrecorder.audio.BtMicState
 import com.jasonkuo.dailyrecorder.audio.Mp4Chapters
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import com.jasonkuo.dailyrecorder.data.AppLanguage
+import com.jasonkuo.dailyrecorder.data.AppOrientation
 import com.jasonkuo.dailyrecorder.data.AppSettings
 import com.jasonkuo.dailyrecorder.data.AppThemeMode
 import com.jasonkuo.dailyrecorder.data.AudioQuality
@@ -60,6 +61,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val audioQuality: StateFlow<AudioQuality> = settings.audioQuality
     val appLanguage: StateFlow<AppLanguage> = settings.appLanguage
     val themeMode: StateFlow<AppThemeMode> = settings.themeMode
+    val orientation: StateFlow<AppOrientation> = settings.orientation
     val fixedIntroPath: StateFlow<String?> = settings.fixedIntroPath
     val fixedOutroPath: StateFlow<String?> = settings.fixedOutroPath
     val useFixedIntro: StateFlow<Boolean> = settings.useFixedIntro
@@ -150,6 +152,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setThemeMode(mode: AppThemeMode) {
         settings.setThemeMode(mode)
+    }
+
+    fun setOrientation(mode: AppOrientation) {
+        settings.setOrientation(mode)
     }
 
     fun dismissUpdate() {

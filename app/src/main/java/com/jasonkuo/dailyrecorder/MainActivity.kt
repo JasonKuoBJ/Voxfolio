@@ -1,6 +1,7 @@
 package com.jasonkuo.dailyrecorder
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +29,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.jasonkuo.dailyrecorder.data.AppOrientation
+import com.jasonkuo.dailyrecorder.data.AppSettings
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.ui.AllRecordingsScreen
 import com.jasonkuo.dailyrecorder.ui.AppViewModel
@@ -45,11 +49,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyOrientation(AppSettings.currentOrientation(this))
         enableEdgeToEdge()
         setContent {
             val vm: AppViewModel = viewModel()
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+            val orientation by vm.orientation.collectAsStateWithLifecycle()
+            LaunchedEffect(orientation) {
+                applyOrientation(orientation)
+            }
             DailyRecorderTheme(themeMode = themeMode) { AppRoot(vm) }
+        }
+    }
+
+    private fun applyOrientation(mode: AppOrientation) {
+        val target = when (mode) {
+            AppOrientation.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            AppOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            AppOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        if (requestedOrientation != target) {
+            requestedOrientation = target
         }
     }
 }

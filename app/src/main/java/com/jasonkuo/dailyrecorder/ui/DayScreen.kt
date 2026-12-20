@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -284,84 +289,164 @@ private fun RecordingsListScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (enableSearchAndFilter && recordings.isNotEmpty()) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.all_search_hint)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = null)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val isWide = maxWidth >= 600.dp
+            val useTwoColumns = maxWidth >= 700.dp
+            Column(Modifier.fillMaxSize()) {
+                if (enableSearchAndFilter && recordings.isNotEmpty()) {
+                    if (isWide) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                placeholder = { Text(stringResource(R.string.all_search_hint)) },
+                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(Icons.Filled.Close, contentDescription = null)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            FormatFilter.entries.forEach { f ->
+                                FilterChip(
+                                    selected = formatFilter == f,
+                                    onClick = { formatFilter = f },
+                                    label = { Text(stringResource(f.labelRes)) },
+                                )
                             }
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FormatFilter.entries.forEach { f ->
-                        FilterChip(
-                            selected = formatFilter == f,
-                            onClick = { formatFilter = f },
-                            label = { Text(stringResource(f.labelRes)) },
-                        )
-                    }
-                }
-            }
-            if (displayedRecordings.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        if (recordings.isEmpty()) emptyText else stringResource(R.string.all_search_empty),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(displayedRecordings, key = { it.path }) { rec ->
-                        RecordingRow(
-                            rec = rec,
-                            player = playerState,
-                            showDate = showDateInRow,
-                            isLastMerged = rec.path == lastMergedPath,
-                            selectionMode = selectionMode,
-                            selected = rec.path in selectedPaths,
-                            onToggleSelect = { toggleSelect(rec.path) },
-                            onLongClick = {
-                                vm.player.stop()
-                                selectionMode = true
-                                selectedPaths.clear()
-                                selectedPaths.add(rec.path)
-                            },
-                            onToggle = { vm.player.toggle(rec.file) },
-                            onSeek = { vm.player.seekTo(it) },
-                            onSeekBy = { vm.player.seekBy(it) },
-                            onCycleSpeed = {
-                                val next = when {
-                                    playerState.speed < 1.25f -> 1.5f
-                                    playerState.speed < 1.75f -> 2.0f
-                                    else -> 1.0f
+                    } else {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            placeholder = { Text(stringResource(R.string.all_search_hint)) },
+                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Filled.Close, contentDescription = null)
+                                    }
                                 }
-                                vm.player.setSpeed(next)
                             },
-                            onTrim = { vm.player.stop(); onTrim(rec) },
-                            onDetails = { detailTarget = rec },
-                            onRename = { renameTarget = rec },
-                            onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
-                            onShare = { vm.share(context, rec) },
-                            onDelete = { deleteTarget = rec },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FormatFilter.entries.forEach { f ->
+                                FilterChip(
+                                    selected = formatFilter == f,
+                                    onClick = { formatFilter = f },
+                                    label = { Text(stringResource(f.labelRes)) },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (displayedRecordings.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (recordings.isEmpty()) emptyText else stringResource(R.string.all_search_empty),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    item { Spacer(Modifier.height(24.dp)) }
+                } else if (useTwoColumns) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        gridItems(displayedRecordings, key = { it.path }) { rec ->
+                            RecordingRow(
+                                rec = rec,
+                                player = playerState,
+                                showDate = showDateInRow,
+                                isLastMerged = rec.path == lastMergedPath,
+                                selectionMode = selectionMode,
+                                selected = rec.path in selectedPaths,
+                                horizontalPadding = 8.dp,
+                                onToggleSelect = { toggleSelect(rec.path) },
+                                onLongClick = {
+                                    vm.player.stop()
+                                    selectionMode = true
+                                    selectedPaths.clear()
+                                    selectedPaths.add(rec.path)
+                                },
+                                onToggle = { vm.player.toggle(rec.file) },
+                                onSeek = { vm.player.seekTo(it) },
+                                onSeekBy = { vm.player.seekBy(it) },
+                                onCycleSpeed = {
+                                    val next = when {
+                                        playerState.speed < 1.25f -> 1.5f
+                                        playerState.speed < 1.75f -> 2.0f
+                                        else -> 1.0f
+                                    }
+                                    vm.player.setSpeed(next)
+                                },
+                                onTrim = { vm.player.stop(); onTrim(rec) },
+                                onDetails = { detailTarget = rec },
+                                onRename = { renameTarget = rec },
+                                onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
+                                onShare = { vm.share(context, rec) },
+                                onDelete = { deleteTarget = rec },
+                            )
+                        }
+                        item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(24.dp)) }
+                    }
+                } else {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(displayedRecordings, key = { it.path }) { rec ->
+                            RecordingRow(
+                                rec = rec,
+                                player = playerState,
+                                showDate = showDateInRow,
+                                isLastMerged = rec.path == lastMergedPath,
+                                selectionMode = selectionMode,
+                                selected = rec.path in selectedPaths,
+                                onToggleSelect = { toggleSelect(rec.path) },
+                                onLongClick = {
+                                    vm.player.stop()
+                                    selectionMode = true
+                                    selectedPaths.clear()
+                                    selectedPaths.add(rec.path)
+                                },
+                                onToggle = { vm.player.toggle(rec.file) },
+                                onSeek = { vm.player.seekTo(it) },
+                                onSeekBy = { vm.player.seekBy(it) },
+                                onCycleSpeed = {
+                                    val next = when {
+                                        playerState.speed < 1.25f -> 1.5f
+                                        playerState.speed < 1.75f -> 2.0f
+                                        else -> 1.0f
+                                    }
+                                    vm.player.setSpeed(next)
+                                },
+                                onTrim = { vm.player.stop(); onTrim(rec) },
+                                onDetails = { detailTarget = rec },
+                                onRename = { renameTarget = rec },
+                                onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
+                                onShare = { vm.share(context, rec) },
+                                onDelete = { deleteTarget = rec },
+                            )
+                        }
+                        item { Spacer(Modifier.height(24.dp)) }
+                    }
                 }
             }
         }

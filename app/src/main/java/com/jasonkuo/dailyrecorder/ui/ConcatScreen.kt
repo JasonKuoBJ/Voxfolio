@@ -8,10 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -147,87 +149,117 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            FixedBookendsCard(
-                intro = introRec,
-                outro = outroRec,
-                useIntro = useFixedIntro && introRec != null,
-                useOutro = useFixedOutro && outroRec != null,
-                onToggleIntro = vm::setUseFixedIntro,
-                onToggleOutro = vm::setUseFixedOutro,
-                onPickIntro = { pickerTarget = PickerTarget.INTRO },
-                onPickOutro = { pickerTarget = PickerTarget.OUTRO },
-            )
+        val pickerList: @Composable (Modifier) -> Unit = { mod ->
+            Column(mod) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.concat_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (initialDay != null) {
+                        FilterChip(
+                            selected = showAll,
+                            onClick = { showAll = !showAll },
+                            label = { Text(stringResource(R.string.concat_all_dates)) },
+                        )
+                    }
+                }
+                LazyColumn(Modifier.weight(1f)) {
+                    visibleDays.forEach { group ->
+                        item(key = "header_${group.day}") {
+                            Text(
+                                formatDay(group.day),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                        items(group.recordings, key = { it.path }) { rec ->
+                            val index = selected.indexOfFirst { it.path == rec.path }
+                            ListItem(
+                                headlineContent = { Text(rec.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                supportingContent = {
+                                    Text("${formatClock(rec.modifiedAt)} · ${formatDuration(rec.durationMs)} · ${rec.formatLabel}")
+                                },
+                                leadingContent = { OrderBadge(if (index >= 0) index + 1 else null) },
+                                modifier = Modifier.clickable {
+                                    if (index >= 0) selected.removeAt(index) else selected.add(rec)
+                                },
+                            )
+                        }
+                    }
+                    if (visibleDays.isEmpty()) {
+                        item {
+                            Text(
+                                stringResource(R.string.concat_no_recordings),
+                                modifier = Modifier.padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.concat_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (initialDay != null) {
-                    FilterChip(
-                        selected = showAll,
-                        onClick = { showAll = !showAll },
-                        label = { Text(stringResource(R.string.concat_all_dates)) },
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val isWide = maxWidth >= 600.dp
+            if (isWide) {
+                Row(Modifier.fillMaxSize()) {
+                    pickerList(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        FixedBookendsCard(
+                            intro = introRec,
+                            outro = outroRec,
+                            useIntro = useFixedIntro && introRec != null,
+                            useOutro = useFixedOutro && outroRec != null,
+                            onToggleIntro = vm::setUseFixedIntro,
+                            onToggleOutro = vm::setUseFixedOutro,
+                            onPickIntro = { pickerTarget = PickerTarget.INTRO },
+                            onPickOutro = { pickerTarget = PickerTarget.OUTRO },
+                        )
+                        SelectedPanel(
+                            intro = activeIntro,
+                            outro = activeOutro,
+                            selected = selected,
+                            finalList = finalList,
+                            saveFormatLabel = formatLabel,
+                            onMerge = { showMergeDialog = true },
+                            fillAvailableHeight = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    FixedBookendsCard(
+                        intro = introRec,
+                        outro = outroRec,
+                        useIntro = useFixedIntro && introRec != null,
+                        useOutro = useFixedOutro && outroRec != null,
+                        onToggleIntro = vm::setUseFixedIntro,
+                        onToggleOutro = vm::setUseFixedOutro,
+                        onPickIntro = { pickerTarget = PickerTarget.INTRO },
+                        onPickOutro = { pickerTarget = PickerTarget.OUTRO },
+                    )
+                    pickerList(Modifier.weight(1f).fillMaxWidth())
+                    SelectedPanel(
+                        intro = activeIntro,
+                        outro = activeOutro,
+                        selected = selected,
+                        finalList = finalList,
+                        saveFormatLabel = formatLabel,
+                        onMerge = { showMergeDialog = true },
                     )
                 }
             }
-
-            LazyColumn(Modifier.weight(1f)) {
-                visibleDays.forEach { group ->
-                    item(key = "header_${group.day}") {
-                        Text(
-                            formatDay(group.day),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                    items(group.recordings, key = { it.path }) { rec ->
-                        val index = selected.indexOfFirst { it.path == rec.path }
-                        ListItem(
-                            headlineContent = { Text(rec.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = {
-                                Text("${formatClock(rec.modifiedAt)} · ${formatDuration(rec.durationMs)} · ${rec.formatLabel}")
-                            },
-                            leadingContent = { OrderBadge(if (index >= 0) index + 1 else null) },
-                            modifier = Modifier.clickable {
-                                if (index >= 0) selected.removeAt(index) else selected.add(rec)
-                            },
-                        )
-                    }
-                }
-                if (visibleDays.isEmpty()) {
-                    item {
-                        Text(
-                            stringResource(R.string.concat_no_recordings),
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            SelectedPanel(
-                intro = activeIntro,
-                outro = activeOutro,
-                selected = selected,
-                finalList = finalList,
-                saveFormatLabel = formatLabel,
-                onMerge = { showMergeDialog = true },
-            )
         }
     }
 
@@ -467,9 +499,18 @@ private fun SelectedPanel(
     finalList: List<Recording>,
     saveFormatLabel: String,
     onMerge: () -> Unit,
+    fillAvailableHeight: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(tonalElevation = 3.dp, shadowElevation = 8.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    Surface(
+        tonalElevation = 3.dp,
+        shadowElevation = 8.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            if (fillAvailableHeight) Modifier.fillMaxSize().padding(16.dp)
+            else Modifier.fillMaxWidth().padding(16.dp)
+        ) {
             Text(
                 if (finalList.isEmpty()) stringResource(R.string.concat_none_selected)
                 else stringResource(R.string.concat_order_summary, finalList.size, formatDuration(finalList.sumOf { it.durationMs })),
@@ -484,7 +525,10 @@ private fun SelectedPanel(
                 )
             }
             if (finalList.isNotEmpty()) {
-                LazyColumn(Modifier.heightIn(max = 180.dp)) {
+                LazyColumn(
+                    if (fillAvailableHeight) Modifier.weight(1f)
+                    else Modifier.heightIn(max = 180.dp)
+                ) {
                     if (intro != null) {
                         item(key = "sel_intro") {
                             FixedItemRow(tag = stringResource(R.string.concat_intro), rec = intro)
@@ -524,6 +568,8 @@ private fun SelectedPanel(
                         }
                     }
                 }
+            } else if (fillAvailableHeight) {
+                Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Button(
