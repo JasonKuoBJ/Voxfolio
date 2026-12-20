@@ -25,12 +25,15 @@ import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
@@ -96,10 +99,17 @@ fun AllRecordingsScreen(
         recordings = recordings,
         emptyText = stringResource(R.string.all_recordings_empty),
         showDateInRow = true,
+        enableSearchAndFilter = true,
         onBack = onBack,
         onTrim = onTrim,
         onConcat = onConcat,
     )
+}
+
+private enum class FormatFilter(val labelRes: Int) {
+    ALL(R.string.all_filter_all),
+    M4A(R.string.all_filter_m4a),
+    WAV(R.string.all_filter_wav),
 }
 
 @Composable
@@ -109,6 +119,7 @@ private fun RecordingsListScreen(
     recordings: List<Recording>,
     emptyText: String,
     showDateInRow: Boolean,
+    enableSearchAndFilter: Boolean = false,
     onBack: () -> Unit,
     onTrim: (Recording) -> Unit,
     onConcat: () -> Unit,
@@ -122,13 +133,33 @@ private fun RecordingsListScreen(
     var renameTarget by remember { mutableStateOf<Recording?>(null) }
     var deleteTarget by remember { mutableStateOf<Recording?>(null) }
 
+    var searchQuery by remember { mutableStateOf("") }
+    var formatFilter by remember { mutableStateOf(FormatFilter.ALL) }
+
+    val displayedRecordings = remember(recordings, searchQuery, formatFilter, enableSearchAndFilter) {
+        if (!enableSearchAndFilter) {
+            recordings
+        } else {
+            val q = searchQuery.trim()
+            recordings.filter { rec ->
+                val matchesFormat = when (formatFilter) {
+                    FormatFilter.ALL -> true
+                    FormatFilter.M4A -> rec.isM4a
+                    FormatFilter.WAV -> !rec.isM4a
+                }
+                val matchesQuery = q.isEmpty() || rec.name.contains(q, ignoreCase = true)
+                matchesFormat && matchesQuery
+            }
+        }
+    }
+
     var selectionMode by remember { mutableStateOf(false) }
     val selectedPaths = remember { mutableStateListOf<String>() }
     var confirmBatchDelete by remember { mutableStateOf(false) }
 
-    val byPath = remember(recordings) { recordings.associateBy { it.path } }
+    val byPath = remember(displayedRecordings) { displayedRecordings.associateBy { it.path } }
     val selectedRecs = selectedPaths.mapNotNull { byPath[it] }
-    val allSelected = recordings.isNotEmpty() && selectedRecs.size == recordings.size
+    val allSelected = displayedRecordings.isNotEmpty() && selectedRecs.size == displayedRecordings.size
     val hasWavSelected = selectedRecs.any { !it.isM4a }
 
     fun exitSelection() {
@@ -165,10 +196,10 @@ private fun RecordingsListScreen(
                                     selectedPaths.clear()
                                 } else {
                                     selectedPaths.clear()
-                                    selectedPaths.addAll(recordings.map { it.path })
+                                    selectedPaths.addAll(displayedRecordings.map { it.path })
                                 }
                             },
-                            enabled = recordings.isNotEmpty(),
+                            enabled = displayedRecordings.isNotEmpty(),
                         ) {
                             Text(stringResource(if (allSelected) R.string.common_deselect_all else R.string.common_select_all))
                         }
@@ -253,38 +284,76 @@ private fun RecordingsListScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        if (recordings.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (enableSearchAndFilter && recordings.isNotEmpty()) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.all_search_hint)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Filled.Close, contentDescription = null)
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FormatFilter.entries.forEach { f ->
+                        FilterChip(
+                            selected = formatFilter == f,
+                            onClick = { formatFilter = f },
+                            label = { Text(stringResource(f.labelRes)) },
+                        )
+                    }
+                }
             }
-        } else {
-            LazyColumn(contentPadding = padding) {
-                items(recordings, key = { it.path }) { rec ->
-                    RecordingRow(
-                        rec = rec,
-                        player = playerState,
-                        showDate = showDateInRow,
-                        isLastMerged = rec.path == lastMergedPath,
-                        selectionMode = selectionMode,
-                        selected = rec.path in selectedPaths,
-                        onToggleSelect = { toggleSelect(rec.path) },
-                        onLongClick = {
-                            vm.player.stop()
-                            selectionMode = true
-                            selectedPaths.clear()
-                            selectedPaths.add(rec.path)
-                        },
-                        onToggle = { vm.player.toggle(rec.file) },
-                        onSeek = { vm.player.seekTo(it) },
-                        onTrim = { vm.player.stop(); onTrim(rec) },
-                        onDetails = { detailTarget = rec },
-                        onRename = { renameTarget = rec },
-                        onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
-                        onShare = { vm.share(context, rec) },
-                        onDelete = { deleteTarget = rec },
+            if (displayedRecordings.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (recordings.isEmpty()) emptyText else stringResource(R.string.all_search_empty),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                item { Spacer(Modifier.height(24.dp)) }
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(displayedRecordings, key = { it.path }) { rec ->
+                        RecordingRow(
+                            rec = rec,
+                            player = playerState,
+                            showDate = showDateInRow,
+                            isLastMerged = rec.path == lastMergedPath,
+                            selectionMode = selectionMode,
+                            selected = rec.path in selectedPaths,
+                            onToggleSelect = { toggleSelect(rec.path) },
+                            onLongClick = {
+                                vm.player.stop()
+                                selectionMode = true
+                                selectedPaths.clear()
+                                selectedPaths.add(rec.path)
+                            },
+                            onToggle = { vm.player.toggle(rec.file) },
+                            onSeek = { vm.player.seekTo(it) },
+                            onTrim = { vm.player.stop(); onTrim(rec) },
+                            onDetails = { detailTarget = rec },
+                            onRename = { renameTarget = rec },
+                            onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
+                            onShare = { vm.share(context, rec) },
+                            onDelete = { deleteTarget = rec },
+                        )
+                    }
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
             }
         }
     }

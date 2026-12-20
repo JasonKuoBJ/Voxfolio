@@ -106,6 +106,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.BtMicState
 import com.jasonkuo.dailyrecorder.data.AppLanguage
+import com.jasonkuo.dailyrecorder.data.AppThemeMode
 import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.MicSource
@@ -139,6 +140,7 @@ fun HomeScreen(
     val micSource by vm.micSource.collectAsStateWithLifecycle()
     val audioQuality by vm.audioQuality.collectAsStateWithLifecycle()
     val appLanguage by vm.appLanguage.collectAsStateWithLifecycle()
+    val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val hasPublicStorage by vm.hasPublicStorage.collectAsStateWithLifecycle()
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
     val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
@@ -440,6 +442,7 @@ fun HomeScreen(
     if (showSettings) {
         SettingsDialog(
             currentLanguage = appLanguage,
+            currentThemeMode = themeMode,
             currentVersion = vm.currentVersion,
             checkingUpdate = checkingUpdate,
             onSelectLanguage = { lang ->
@@ -449,6 +452,7 @@ fun HomeScreen(
                     (context as? Activity)?.recreate()
                 }
             },
+            onSelectThemeMode = vm::setThemeMode,
             onCheckUpdate = { vm.checkForUpdates(silent = false) },
             onDismiss = { showSettings = false },
         )
@@ -698,9 +702,11 @@ private fun OptionRow(
 @Composable
 private fun SettingsDialog(
     currentLanguage: AppLanguage,
+    currentThemeMode: AppThemeMode,
     currentVersion: String,
     checkingUpdate: Boolean,
     onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
     onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -723,6 +729,24 @@ private fun SettingsDialog(
                             selected = currentLanguage == lang,
                             onClick = { onSelectLanguage(lang) },
                             label = { Text(stringResource(lang.labelRes), maxLines = 1) },
+                        )
+                    }
+                }
+                HorizontalDivider()
+                Text(
+                    stringResource(R.string.settings_appearance),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = currentThemeMode == mode,
+                            onClick = { onSelectThemeMode(mode) },
+                            label = { Text(stringResource(mode.labelRes), maxLines = 1) },
                         )
                     }
                 }

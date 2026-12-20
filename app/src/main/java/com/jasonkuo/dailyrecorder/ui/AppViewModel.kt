@@ -16,6 +16,7 @@ import com.jasonkuo.dailyrecorder.audio.Mp4Chapters
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import com.jasonkuo.dailyrecorder.data.AppLanguage
 import com.jasonkuo.dailyrecorder.data.AppSettings
+import com.jasonkuo.dailyrecorder.data.AppThemeMode
 import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
@@ -55,6 +56,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val micSource: StateFlow<MicSource> = settings.micSource
     val audioQuality: StateFlow<AudioQuality> = settings.audioQuality
     val appLanguage: StateFlow<AppLanguage> = settings.appLanguage
+    val themeMode: StateFlow<AppThemeMode> = settings.themeMode
     val fixedIntroPath: StateFlow<String?> = settings.fixedIntroPath
     val fixedOutroPath: StateFlow<String?> = settings.fixedOutroPath
     val useFixedIntro: StateFlow<Boolean> = settings.useFixedIntro
@@ -129,6 +131,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAppLanguage(lang: AppLanguage) {
         settings.setAppLanguage(lang)
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        settings.setThemeMode(mode)
     }
 
     fun dismissUpdate() {
@@ -502,6 +508,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val result = withContext(Dispatchers.IO) {
                 val temps = mutableListOf<File>()
                 runCatching {
+                    val name = outputName.ifBlank {
+                        mergePrefix + LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
+                    }
+                    // 若全部是参数一致的 M4A 且目标格式为 M4A，直接走无损包直拼，省去解码与重编码
+                    if (targetFormat == SaveFormat.M4A && files.all { it.extension.equals("m4a", ignoreCase = true) }) {
+                        val fastDst = repo.uniqueFile(repo.dayDir(LocalDate.now()), name, "m4a")
+                        val fastDurations = AacCodec.concatM4aFast(files, fastDst) { p ->
+                            _busy.value = str(R.string.busy_merging_pct, (p * 100).toInt())
+                        }
+                        if (fastDurations != null) {
+                            var cursorMs = 0L
+                            val chapters = files.mapIndexed { idx, orig ->
+                                val durMs = fastDurations[idx]
+                                AudioChapter(
+                                    title = orig.nameWithoutExtension,
+                                    startMs = cursorMs,
+                                    durationMs = durMs,
+                                ).also { cursorMs += durMs }
+                            }
+                            _busy.value = str(R.string.busy_writing_chapters)
+                            Mp4Chapters.writeChapters(fastDst, chapters)
+                            return@runCatching fastDst
+                        }
+                    }
+
                     val cacheDir = getApplication<Application>().cacheDir
                     val wavSources = files.mapIndexed { idx, f ->
                         if (f.extension.equals("wav", ignoreCase = true)) {
@@ -523,9 +554,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             startMs = cursorMs,
                             durationMs = durMs,
                         ).also { cursorMs += durMs }
-                    }
-                    val name = outputName.ifBlank {
-                        mergePrefix + LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
                     }
                     if (targetFormat == SaveFormat.WAV) {
                         val dst = repo.uniqueFile(repo.dayDir(LocalDate.now()), name, "wav")

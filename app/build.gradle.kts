@@ -21,8 +21,8 @@ android {
         applicationId = "com.jasonkuo.dailyrecorder"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     signingConfigs {
@@ -76,6 +76,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 // 每次构建 Debug / Release APK 后自动按版本号重命名并覆盖拷贝到 ~/Downloads/

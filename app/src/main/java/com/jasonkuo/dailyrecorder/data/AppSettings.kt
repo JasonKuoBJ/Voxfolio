@@ -13,6 +13,12 @@ enum class AppLanguage(@StringRes val labelRes: Int) {
     EN(R.string.lang_en),
 }
 
+enum class AppThemeMode(@StringRes val labelRes: Int) {
+    SYSTEM(R.string.theme_system),
+    LIGHT(R.string.theme_light),
+    DARK(R.string.theme_dark),
+}
+
 enum class SaveFormat(val extension: String, @StringRes val labelRes: Int) {
     M4A("m4a", R.string.format_m4a),
     WAV("wav", R.string.format_wav),
@@ -78,6 +84,9 @@ class AppSettings(context: Context) {
     private val _appLanguage = MutableStateFlow(readLanguage())
     val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
 
+    private val _themeMode = MutableStateFlow(readThemeMode())
+    val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
+
     private val _fixedIntroPath = MutableStateFlow(prefs.getString(KEY_INTRO_PATH, null))
     val fixedIntroPath: StateFlow<String?> = _fixedIntroPath.asStateFlow()
 
@@ -115,6 +124,11 @@ class AppSettings(context: Context) {
         // 使用 commit 确保 recreate() 立即读取到新语言
         prefs.edit().putString(KEY_LANGUAGE, lang.name).commit()
         _appLanguage.value = lang
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+        _themeMode.value = mode
     }
 
     fun setFixedIntro(path: String?) {
@@ -180,11 +194,16 @@ class AppSettings(context: Context) {
         runCatching { AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, AppLanguage.SYSTEM.name)!!) }
             .getOrDefault(AppLanguage.SYSTEM)
 
+    private fun readThemeMode(): AppThemeMode =
+        runCatching { AppThemeMode.valueOf(prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name)!!) }
+            .getOrDefault(AppThemeMode.SYSTEM)
+
     companion object {
         private const val KEY_FORMAT = "save_format"
         private const val KEY_MIC_SOURCE = "mic_source"
         private const val KEY_QUALITY = "audio_quality"
         private const val KEY_LANGUAGE = "app_language"
+        private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_INTRO_PATH = "fixed_intro_path"
         private const val KEY_OUTRO_PATH = "fixed_outro_path"
         private const val KEY_USE_INTRO = "use_fixed_intro"

@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import com.jasonkuo.dailyrecorder.R
+import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -70,7 +71,7 @@ class AudioPlayer(
             mp.start()
         } catch (e: Exception) {
             mp.release()
-            onError(appContext.getString(R.string.toast_play_failed, e.message ?: file.name))
+            onError(LocaleHelper.wrapContext(appContext).getString(R.string.toast_play_failed, e.message ?: file.name))
             return
         }
         player = mp

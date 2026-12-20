@@ -47,14 +47,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DailyRecorderTheme { AppRoot() }
+            val vm: AppViewModel = viewModel()
+            val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+            DailyRecorderTheme(themeMode = themeMode) { AppRoot(vm) }
         }
     }
 }
 
 @Composable
-private fun AppRoot() {
-    val vm: AppViewModel = viewModel()
+private fun AppRoot(vm: AppViewModel) {
     val nav = rememberNavController()
 
     NavHost(navController = nav, startDestination = "home") {

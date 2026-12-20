@@ -15,6 +15,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 
 data class Recording(
     val file: File,
@@ -62,7 +63,7 @@ class RecordingRepository(context: Context) {
 
     fun newRecordingFile(ext: String = "wav"): File {
         val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
-        val prefix = appContext.getString(R.string.default_recording_prefix)
+        val prefix = LocaleHelper.wrapContext(appContext).getString(R.string.default_recording_prefix)
         return uniqueFile(dayDir(LocalDate.now()), "$prefix$time", ext)
     }
 
@@ -121,40 +122,62 @@ class RecordingRepository(context: Context) {
     fun loadAll(exclude: File?): List<DayGroup> {
         val root = currentRoot()
         val dirs = root.listFiles { f -> f.isDirectory } ?: return emptyList()
-        return dirs.mapNotNull { dir ->
+        val seenPaths = HashSet<String>()
+        val groups = dirs.mapNotNull { dir ->
             val day = runCatching { LocalDate.parse(dir.name) }.getOrNull() ?: return@mapNotNull null
             val recs = dir.listFiles { f ->
                 f.isFile && (f.extension.equals("wav", ignoreCase = true) || f.extension.equals("m4a", ignoreCase = true))
             }
                 .orEmpty()
                 .filter { it.absolutePath != exclude?.absolutePath }
-                .map { f -> readRecording(f, day) }
+                .map { f ->
+                    seenPaths += f.absolutePath
+                    readRecording(f, day)
+                }
                 .sortedWith(compareBy<Recording> { it.modifiedAt }.thenBy { it.name })
             if (recs.isEmpty()) null else DayGroup(day, recs)
         }.sortedByDescending { it.day }
+        // 清理已不存在文件的缓存，避免内存缓慢增长
+        if (metaCache.size > seenPaths.size + 32) {
+            metaCache.keys.retainAll(seenPaths)
+        }
+        return groups
     }
 
     private fun readRecording(f: File, day: LocalDate): Recording {
-        if (f.extension.equals("wav", ignoreCase = true)) {
-            WavFile.repairIfNeeded(f)
-            val info = WavFile.readInfo(f)
+        val path = f.absolutePath
+        val size = f.length()
+        val modified = f.lastModified()
+        val cached = metaCache[path]
+        if (cached != null && cached.sizeBytes == size && cached.modifiedAt == modified) {
             return Recording(
                 file = f,
                 day = day,
-                durationMs = info?.durationMs ?: 0,
-                sizeBytes = f.length(),
-                modifiedAt = f.lastModified(),
-                sampleRate = info?.sampleRate ?: 0,
-                channels = info?.channels ?: 0,
+                durationMs = cached.durationMs,
+                sizeBytes = size,
+                modifiedAt = modified,
+                sampleRate = cached.sampleRate,
+                channels = cached.channels,
             )
         }
-        val (durationMs, sampleRate, channels) = readM4aMetadata(f)
+        val (durationMs, sampleRate, channels) = if (f.extension.equals("wav", ignoreCase = true)) {
+            WavFile.repairIfNeeded(f)
+            val info = WavFile.readInfo(f)
+            Triple(info?.durationMs ?: 0L, info?.sampleRate ?: 0, info?.channels ?: 0)
+        } else {
+            readM4aMetadata(f)
+        }
+        val finalSize = f.length()
+        val finalModified = f.lastModified()
+        if (durationMs > 0L) {
+            metaCache[path] = CachedMeta(finalSize, finalModified, durationMs, sampleRate, channels)
+        }
         return Recording(
             file = f,
             day = day,
             durationMs = durationMs,
-            sizeBytes = f.length(),
-            modifiedAt = f.lastModified(),
+            sizeBytes = finalSize,
+            modifiedAt = finalModified,
             sampleRate = sampleRate,
             channels = channels,
         )
@@ -182,6 +205,7 @@ class RecordingRepository(context: Context) {
     fun delete(rec: Recording): Boolean {
         val ok = rec.file.delete()
         if (ok) {
+            metaCache.remove(rec.path)
             notifyMediaScanner(rec.file)
             rec.file.parentFile?.let { dir -> if (dir.listFiles().isNullOrEmpty()) dir.delete() }
         }
@@ -197,6 +221,7 @@ class RecordingRepository(context: Context) {
         val ok = rec.file.renameTo(target)
         if (ok) {
             target.setLastModified(modified)
+            metaCache.remove(rec.path)?.let { metaCache[target.absolutePath] = it }
             notifyMediaScanner(rec.file, target)
             return target
         }
@@ -205,7 +230,17 @@ class RecordingRepository(context: Context) {
 
     private fun sanitize(name: String) = name.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
 
+    private data class CachedMeta(
+        val sizeBytes: Long,
+        val modifiedAt: Long,
+        val durationMs: Long,
+        val sampleRate: Int,
+        val channels: Int,
+    )
+
     companion object {
+        private val metaCache = ConcurrentHashMap<String, CachedMeta>()
+
         fun hasPublicStorageAccess(context: Context): Boolean =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Environment.isExternalStorageManager()

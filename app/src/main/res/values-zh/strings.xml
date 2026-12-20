@@ -171,6 +171,7 @@
     <string name="err_bt_switch_failed">无法切换到蓝牙麦克风。请确认蓝牙麦克风已连接手机，并且没有被其它应用占用。</string>
     <string name="err_mic_init_failed">麦克风初始化失败，请检查录音权限或是否有其它应用正在录音。</string>
     <string name="warn_bt_disconnected">蓝牙麦克风已断开，当前可能录到的是手机麦克风或静音</string>
+    <string name="warn_audio_focus_lost">音频焦点被占用（如来电），已自动暂停录音</string>
     <string name="err_recording_too_short">录音时间过短，未保存</string>
     <string name="err_m4a_fallback">M4A 转换失败，已保留 WAV：%1$s</string>
     <string name="err_service_start">无法启动录音服务：%1$s</string>
@@ -220,6 +221,15 @@
     <!-- Settings & Updates -->
     <string name="settings_title">设置</string>
     <string name="settings_language">界面语言</string>
+    <string name="settings_appearance">外观配色</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="all_search_hint">搜索文件名…</string>
+    <string name="all_filter_all">全部</string>
+    <string name="all_filter_m4a">M4A</string>
+    <string name="all_filter_wav">WAV</string>
+    <string name="all_search_empty">没有匹配的录音</string>
     <string name="settings_version">版本与更新</string>
     <string name="settings_current_version">当前版本：v%1$s</string>
     <string name="settings_check_update">检查更新</string>

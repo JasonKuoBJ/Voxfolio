@@ -437,6 +437,147 @@ object AacCodec {
         }
     }
 
+    /**
+     * 无损高速拼接 M4A：当所有输入均为相同采样率、声道数与编解码配置的 AAC M4A 时，
+     * 直接按顺序拷贝数据包并顺延时间戳，无需解码/重编码，零音质损耗。
+     * 若参数不一致则返回 null，由调用方回退到解码重编码流程。
+     * 成功时返回每段音频实际写入的时长（毫秒），供后续写入章节。
+     */
+    fun concatM4aFast(
+        sources: List<File>,
+        dst: File,
+        onProgress: (Float) -> Unit = {},
+    ): List<Long>? {
+        if (sources.size < 2) return null
+        if (sources.any { !it.extension.equals("m4a", ignoreCase = true) }) return null
+
+        // 第一步：探测所有文件的音轨格式，确认参数完全一致
+        var baseFormat: MediaFormat? = null
+        var baseSampleRate = 0
+        var baseChannels = 0
+        var baseCsd0: ByteArray? = null
+        var maxInputSize = 256 * 1024
+
+        for (src in sources) {
+            val probe = MediaExtractor()
+            try {
+                probe.setDataSource(src.absolutePath)
+                val trackIndex = (0 until probe.trackCount).firstOrNull {
+                    probe.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+                } ?: return null
+                val fmt = probe.getTrackFormat(trackIndex)
+                val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return null
+                if (mime != MediaFormat.MIMETYPE_AUDIO_AAC) return null
+                val sr = if (fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else return null
+                val ch = if (fmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else return null
+                val csdBuf = fmt.getByteBuffer("csd-0") ?: return null
+                val csd = ByteArray(csdBuf.remaining()).also { csdBuf.duplicate().get(it) }
+                if (fmt.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                    maxInputSize = maxOf(maxInputSize, fmt.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
+                }
+                if (baseFormat == null) {
+                    baseFormat = fmt
+                    baseSampleRate = sr
+                    baseChannels = ch
+                    baseCsd0 = csd
+                } else if (sr != baseSampleRate || ch != baseChannels || !csd.contentEquals(baseCsd0)) {
+                    return null
+                }
+            } catch (_: Exception) {
+                return null
+            } finally {
+                probe.release()
+            }
+        }
+        val outFormat = baseFormat ?: return null
+
+        // 第二步：逐段直拷 AAC 数据包
+        val tmp = File(dst.parentFile, dst.name + ".part")
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        val frameDurationUs = (1024L * 1_000_000L) / baseSampleRate.coerceAtLeast(8000)
+        val durationsMs = ArrayList<Long>(sources.size)
+
+        try {
+            muxer = MediaMuxer(tmp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val outTrack = muxer.addTrack(outFormat)
+            muxer.start()
+            muxerStarted = true
+
+            val buf = ByteBuffer.allocate(maxInputSize)
+            val info = MediaCodec.BufferInfo()
+            var ptsOffsetUs = 0L
+            var prevWrittenPts = -1L
+
+            sources.forEachIndexed { idx, src ->
+                val extractor = MediaExtractor()
+                try {
+                    extractor.setDataSource(src.absolutePath)
+                    val trackIndex = (0 until extractor.trackCount).first {
+                        extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+                    }
+                    extractor.selectTrack(trackIndex)
+
+                    var firstPts = -1L
+                    var lastWrittenPts = -1L
+                    var written = 0
+                    while (true) {
+                        buf.clear()
+                        val size = extractor.readSampleData(buf, 0)
+                        if (size < 0) break
+                        val pts = extractor.sampleTime
+                        if (pts < 0) break
+                        if (firstPts < 0) firstPts = pts
+                        var outPts = ptsOffsetUs + (pts - firstPts).coerceAtLeast(0L)
+                        if (prevWrittenPts >= 0 && outPts <= prevWrittenPts) {
+                            outPts = prevWrittenPts + frameDurationUs
+                        }
+                        info.offset = 0
+                        info.size = size
+                        info.presentationTimeUs = outPts
+                        info.flags = extractor.sampleFlags
+                        buf.position(0)
+                        buf.limit(size)
+                        muxer.writeSampleData(outTrack, buf, info)
+                        prevWrittenPts = outPts
+                        lastWrittenPts = outPts
+                        written++
+                        extractor.advance()
+                    }
+                    val segDurUs = if (written > 0 && lastWrittenPts >= ptsOffsetUs) {
+                        (lastWrittenPts - ptsOffsetUs) + frameDurationUs
+                    } else {
+                        frameDurationUs
+                    }
+                    durationsMs += (segDurUs / 1000L).coerceAtLeast(1L)
+                    if (lastWrittenPts >= 0) {
+                        ptsOffsetUs = lastWrittenPts + frameDurationUs
+                    }
+                } finally {
+                    extractor.release()
+                }
+                onProgress((idx + 1).toFloat() / sources.size)
+            }
+
+            if (prevWrittenPts < 0) throw IOException("No audio samples written")
+            muxer.stop()
+            muxerStarted = false
+            muxer.release()
+            muxer = null
+            if (dst.exists()) dst.delete()
+            if (!tmp.renameTo(dst)) throw IOException("Failed to write merged M4A")
+            return durationsMs
+        } catch (e: Exception) {
+            tmp.delete()
+            throw if (e is IOException) e else IOException("Fast concat failed: ${e.message}", e)
+        } finally {
+            muxer?.let {
+                try { if (muxerStarted) it.stop() } catch (_: Exception) {}
+                it.release()
+            }
+        }
+    }
+
     private fun scanPeak(buf: ByteBuffer, offset: Int, size: Int, channels: Int, stride: Int): Float {
         val ba = (channels.coerceAtLeast(1)) * 2
         val step = ba * stride.coerceAtLeast(1)

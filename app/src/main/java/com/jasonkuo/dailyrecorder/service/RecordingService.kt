@@ -109,6 +109,7 @@ class RecordingService : Service() {
     private var directM4a = false
     private var startJob: Job? = null
     private var tickerJob: Job? = null
+    private var focusWarning: String? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrapContext(newBase))
@@ -118,7 +119,18 @@ class RecordingService : Service() {
         super.onCreate()
         bt = BluetoothMicManager(this)
         repo = RecordingRepository(this)
-        focus = AudioFocusHelper(this, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+        focus = AudioFocusHelper(
+            context = this,
+            gainType = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE,
+            onLoss = {
+                scope.launch {
+                    if (_state.value.status == Status.RECORDING) {
+                        focusWarning = getString(R.string.warn_audio_focus_lost)
+                        setPaused(true)
+                    }
+                }
+            },
+        )
         createChannel()
     }
 
@@ -227,14 +239,14 @@ class RecordingService : Service() {
         tickerJob?.cancel()
         tickerJob = scope.launch {
             var tick = 0
-            var warning: String? = null
+            var btWarning: String? = null
             while (isActive) {
                 if (useBluetooth && tick % 10 == 0) {
-                    warning = if (bt.findBluetoothInput() == null) {
+                    btWarning = if (bt.findBluetoothInput() == null) {
                         getString(R.string.warn_bt_disconnected)
                     } else null
                 }
-                val w = warning
+                val w = btWarning ?: focusWarning
                 _state.update { it.copy(elapsedMs = r.durationMs, level = r.level, warning = w) }
                 tick++
                 delay(100)
@@ -245,7 +257,16 @@ class RecordingService : Service() {
     private fun setPaused(paused: Boolean) {
         val r = recorder ?: return
         r.paused = paused
-        _state.update { it.copy(status = if (paused) Status.PAUSED else Status.RECORDING) }
+        if (!paused) {
+            focusWarning = null
+            focus.request()
+        }
+        _state.update {
+            it.copy(
+                status = if (paused) Status.PAUSED else Status.RECORDING,
+                warning = if (!paused) null else (focusWarning ?: it.warning),
+            )
+        }
         updateNotification()
     }
 
@@ -253,6 +274,7 @@ class RecordingService : Service() {
         if (_state.value.status == Status.SAVING) return
         startJob?.cancel()
         tickerJob?.cancel()
+        focusWarning = null
         val r = recorder
         val wasDirectM4a = directM4a
         recorder = null
