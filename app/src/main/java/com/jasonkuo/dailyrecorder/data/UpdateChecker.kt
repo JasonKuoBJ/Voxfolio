@@ -61,6 +61,8 @@ class DownloadHandle {
  */
 object UpdateChecker {
     private const val LATEST_API = "https://api.github.com/repos/JasonKuoBJ/Voxfolio/releases/latest"
+    private const val LATEST_WEB = "https://github.com/JasonKuoBJ/Voxfolio/releases/latest"
+    private const val REPO_BASE = "https://github.com/JasonKuoBJ/Voxfolio"
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 12_000
     private const val MIN_VALID_APK_BYTES = 100 * 1024L
@@ -84,6 +86,24 @@ object UpdateChecker {
     }.getOrDefault("1.0.0")
 
     fun fetchLatest(): ReleaseInfo {
+        var lastError: Exception? = null
+        try {
+            return fetchLatestFromApi()
+        } catch (e: Exception) {
+            lastError = e
+        }
+        // 国内直连 api.github.com 失败时，自动通过镜像解析最新 Release 标签
+        for (prefix in MIRROR_PREFIXES) {
+            try {
+                return fetchLatestFromMirror(prefix)
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IOException("Unable to reach GitHub")
+    }
+
+    private fun fetchLatestFromApi(): ReleaseInfo {
         val conn = (URL(LATEST_API).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = CONNECT_TIMEOUT_MS
@@ -99,7 +119,7 @@ object UpdateChecker {
             val tag = json.optString("tag_name", "").trim()
             val cleanVer = tag.removePrefix("v").removePrefix("V")
             val notes = json.optString("body", "").trim()
-            val htmlUrl = json.optString("html_url", "https://github.com/JasonKuoBJ/Voxfolio/releases")
+            val htmlUrl = json.optString("html_url", "$REPO_BASE/releases")
 
             var apkUrl: String? = null
             var apkSize = 0L
@@ -119,6 +139,46 @@ object UpdateChecker {
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun fetchLatestFromMirror(mirrorPrefix: String): ReleaseInfo {
+        val conn = (URL("$mirrorPrefix$LATEST_WEB").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = true
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = 10_000
+            setRequestProperty("User-Agent", "Voxfolio-Android")
+        }
+        try {
+            val code = conn.responseCode
+            val finalUrl = conn.url?.toString().orEmpty()
+            var tag = parseTagFromText(finalUrl)
+            if (tag == null && code == 200) {
+                val snippet = conn.inputStream.bufferedReader().use { reader ->
+                    val buf = CharArray(32 * 1024)
+                    val n = reader.read(buf)
+                    if (n > 0) String(buf, 0, n) else ""
+                }
+                tag = parseTagFromText(snippet)
+            }
+            val resolvedTag = tag ?: throw IOException("Release tag not found (HTTP $code)")
+            val cleanVer = resolvedTag.removePrefix("v").removePrefix("V")
+            return ReleaseInfo(
+                tagName = resolvedTag,
+                versionName = cleanVer,
+                notes = "",
+                htmlUrl = "$REPO_BASE/releases/tag/$resolvedTag",
+                apkUrl = "$REPO_BASE/releases/download/$resolvedTag/Voxfolio-$resolvedTag.apk",
+                apkSize = 0L,
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    internal fun parseTagFromText(text: String): String? {
+        val match = Regex("""/releases/tag/(v?\d+(?:\.\d+)+)""").find(text)
+        return match?.groupValues?.getOrNull(1)
     }
 
     /** 语义化版本比较：remote > local 返回 true。 */

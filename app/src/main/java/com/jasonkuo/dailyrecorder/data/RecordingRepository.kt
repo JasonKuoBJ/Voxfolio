@@ -11,6 +11,8 @@ import android.os.Environment
 import android.os.StatFs
 import androidx.core.content.ContextCompat
 import com.jasonkuo.dailyrecorder.R
+import com.jasonkuo.dailyrecorder.audio.AacCodec
+import com.jasonkuo.dailyrecorder.audio.M4aRecorder
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import java.io.File
 import java.time.LocalDate
@@ -124,6 +126,42 @@ class RecordingRepository(context: Context) {
             }
             if (dir.listFiles().isNullOrEmpty()) dir.delete()
         }
+    }
+
+    /**
+     * 恢复因进程意外被杀残留的 ADTS 暂存录音（*.aac.rec），无损封装为标准 M4A。
+     */
+    fun recoverInterruptedRecordings(activeRecordingFile: File?): Int {
+        val root = currentRoot()
+        val dirs = root.listFiles { f -> f.isDirectory } ?: return 0
+        val activeStagingPath = activeRecordingFile?.let {
+            File(it.parentFile, "${it.nameWithoutExtension}${M4aRecorder.STAGING_SUFFIX}").absolutePath
+        }
+        var recovered = 0
+        for (dir in dirs) {
+            if (runCatching { LocalDate.parse(dir.name) }.getOrNull() == null) continue
+            val stagings = dir.listFiles { f ->
+                f.isFile && f.name.endsWith(M4aRecorder.STAGING_SUFFIX, ignoreCase = true)
+            }.orEmpty()
+            for (staging in stagings) {
+                if (staging.absolutePath == activeStagingPath) continue
+                if (staging.length() <= 64L) {
+                    staging.delete()
+                    continue
+                }
+                val baseName = staging.name.removeSuffix(M4aRecorder.STAGING_SUFFIX)
+                val target = uniqueFile(dir, baseName, "m4a")
+                val modified = staging.lastModified()
+                val ok = runCatching { AacCodec.adtsToM4a(staging, target) }.isSuccess
+                if (ok) {
+                    target.setLastModified(modified)
+                    staging.delete()
+                    notifyMediaScanner(target)
+                    recovered++
+                }
+            }
+        }
+        return recovered
     }
 
     fun loadAll(exclude: File?): List<DayGroup> {

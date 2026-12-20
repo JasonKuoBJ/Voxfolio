@@ -123,12 +123,12 @@ object WavFile {
 
     /** 截取 [startMs, endMs) 区间到新文件。 */
     fun trim(src: File, dst: File, startMs: Long, endMs: Long) {
-        val info = readInfo(src) ?: throw IOException("无法识别的音频文件")
+        val info = readInfo(src) ?: throw IOException("Unrecognized audio file")
         val ba = info.blockAlign
-        if (ba <= 0) throw IOException("音频格式错误")
+        if (ba <= 0) throw IOException("Invalid audio format")
         val startByte = (info.byteRate.toLong() * startMs / 1000) / ba * ba
         val endByte = min(info.dataSize, (info.byteRate.toLong() * endMs / 1000) / ba * ba)
-        if (endByte <= startByte) throw IOException("剪裁区间无效")
+        if (endByte <= startByte) throw IOException("Invalid trim range")
         val length = endByte - startByte
 
         try {
@@ -156,10 +156,10 @@ object WavFile {
      * 按列表顺序拼接。输出格式以第一段为准；若后续片段采样率/声道不同，会自动转换。
      */
     fun concat(sources: List<File>, dst: File, onProgress: (Float) -> Unit = {}) {
-        if (sources.isEmpty()) throw IOException("没有可拼接的文件")
-        val infos = sources.map { f -> readInfo(f) ?: throw IOException("无法读取：${f.name}") }
+        if (sources.isEmpty()) throw IOException("No files to concatenate")
+        val infos = sources.map { f -> readInfo(f) ?: throw IOException("Cannot read file: ${f.name}") }
         infos.forEachIndexed { i, info ->
-            if (!info.isPcm16) throw IOException("暂不支持的格式（仅支持 16 位 PCM WAV）：${sources[i].name}")
+            if (!info.isPcm16) throw IOException("Unsupported format (only 16-bit PCM WAV): ${sources[i].name}")
         }
         val target = infos.first()
         val totalIn = infos.sumOf { it.dataSize }.coerceAtLeast(1)

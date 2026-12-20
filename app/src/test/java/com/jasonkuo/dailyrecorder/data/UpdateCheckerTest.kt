@@ -53,4 +53,17 @@ class UpdateCheckerTest {
         assertTrue(UpdateChecker.isValidApkFile(valid, expectedSize = 150 * 1024L))
         assertFalse(UpdateChecker.isValidApkFile(valid, expectedSize = 200 * 1024L))
     }
+
+    @Test
+    fun parseTagFromText_extractsVersionTag() {
+        assertEquals(
+            "v1.0.5",
+            UpdateChecker.parseTagFromText("https://github.com/JasonKuoBJ/Voxfolio/releases/tag/v1.0.5"),
+        )
+        assertEquals(
+            "v1.2.3",
+            UpdateChecker.parseTagFromText("""<a href="/JasonKuoBJ/Voxfolio/releases/tag/v1.2.3">"""),
+        )
+        assertEquals(null, UpdateChecker.parseTagFromText("no release tag here"))
+    }
 }

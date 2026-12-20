@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -110,6 +111,7 @@ class RecordingService : Service() {
     private var startJob: Job? = null
     private var tickerJob: Job? = null
     private var focusWarning: String? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrapContext(newBase))
@@ -226,6 +228,7 @@ class RecordingService : Service() {
 
             recorder = activeRecorder
             directM4a = usedDirectM4a
+            acquireWakeLock()
             _state.value = RecorderState(
                 status = Status.RECORDING,
                 file = activeFile,
@@ -243,14 +246,18 @@ class RecordingService : Service() {
         tickerJob?.cancel()
         tickerJob = scope.launch {
             var tick = 0
-            var btWarning: String? = null
             while (isActive) {
                 if (useBluetooth && tick % 10 == 0) {
-                    btWarning = if (bt.findBluetoothInput() == null) {
-                        getString(R.string.warn_bt_disconnected)
-                    } else null
+                    if (bt.findBluetoothInput() == null) {
+                        if (_state.value.status == Status.RECORDING) {
+                            focusWarning = getString(R.string.warn_bt_disconnected_paused)
+                            setPaused(true)
+                        }
+                    } else if (focusWarning == getString(R.string.warn_bt_disconnected_paused)) {
+                        focusWarning = null
+                    }
                 }
-                val w = btWarning ?: focusWarning
+                val w = focusWarning
                 _state.update { it.copy(elapsedMs = r.durationMs, level = r.level, warning = w) }
                 tick++
                 delay(100)
@@ -285,6 +292,7 @@ class RecordingService : Service() {
         directM4a = false
         scope.launch {
             val recordedFile = withContext(Dispatchers.IO) { r?.stop() }
+            releaseWakeLock()
             bt.releaseRoute()
             focus.abandon()
             val minValidBytes = if (wasDirectM4a) 128L else WavFile.HEADER_SIZE.toLong()
@@ -327,11 +335,28 @@ class RecordingService : Service() {
     }
 
     private fun fail(message: String) {
+        releaseWakeLock()
         bt.releaseRoute()
         focus.abandon()
         _state.value = RecorderState(error = message)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val pm = getSystemService(PowerManager::class.java) ?: return
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Voxfolio:RecordingWakeLock").apply {
+            setReferenceCounted(false)
+            runCatching { acquire(12L * 60 * 60 * 1000L) }
+        }
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { wl ->
+            runCatching { if (wl.isHeld) wl.release() }
+        }
+        wakeLock = null
     }
 
     override fun onDestroy() {
@@ -341,6 +366,7 @@ class RecordingService : Service() {
             val file = r.stop()
             _state.value = RecorderState(lastSaved = file)
         }
+        releaseWakeLock()
         bt.releaseRoute()
         focus.abandon()
         scope.cancel()

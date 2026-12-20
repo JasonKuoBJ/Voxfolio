@@ -173,6 +173,7 @@
     <string name="err_bt_switch_failed">无法切换到蓝牙麦克风。请确认蓝牙麦克风已连接手机，并且没有被其它应用占用。</string>
     <string name="err_mic_init_failed">麦克风初始化失败，请检查录音权限或是否有其它应用正在录音。</string>
     <string name="warn_bt_disconnected">蓝牙麦克风已断开，当前可能录到的是手机麦克风或静音</string>
+    <string name="warn_bt_disconnected_paused">蓝牙麦克风已断开，已自动暂停录音。重连后可继续，或直接停止保存。</string>
     <string name="warn_audio_focus_lost">音频焦点被占用（如来电），已自动暂停录音</string>
     <string name="err_recording_too_short">录音时间过短，未保存</string>
     <string name="err_m4a_fallback">M4A 转换失败，已保留 WAV：%1$s</string>
@@ -183,6 +184,7 @@
 
     <!-- ViewModel Toasts & Progress -->
     <string name="toast_saved">已保存：%1$s</string>
+    <string name="toast_recovered_recordings">已自动恢复 %1$d 条意外中断的录音</string>
     <string name="toast_deleted">已删除</string>
     <string name="toast_delete_failed">删除失败</string>
     <string name="toast_deleted_batch">已删除 %1$d 条录音</string>

@@ -7,9 +7,10 @@ import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.media.MediaMuxer
 import android.media.MediaRecorder
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import kotlin.math.log10
 import kotlin.math.min
 
@@ -25,8 +26,10 @@ interface AudioRecorder {
 }
 
 /**
- * 实时将 AudioRecord 采集的 PCM 通过系统 MediaCodec (AAC-LC) + MediaMuxer 直接写入 M4A。
- * 相比先录 WAV 再事后转码，停止录音后可在 0.2 秒内完成保存（即使录了数小时）。
+ * 抗崩溃实时 M4A 录音器：
+ * 1. 录音过程中通过系统 MediaCodec (AAC-LC) 实时编码，并逐帧加上 7 字节 ADTS 头写入暂存流（*.aac.rec），定期刷盘；
+ *    即使进程被系统意外杀掉，已录内容仍完整保留在磁盘上，下次启动自动恢复为标准 M4A。
+ * 2. 正常停止时通过 [AacCodec.adtsToM4a] 无损包拷贝秒级封装为标准 M4A 并清理暂存文件。
  */
 class M4aRecorder(
     private val file: File,
@@ -49,11 +52,11 @@ class M4aRecorder(
     @Volatile private var running = false
     @Volatile private var hasAudioData = false
 
+    private val stagingFile = File(file.parentFile, "${file.nameWithoutExtension}$STAGING_SUFFIX")
     private var record: AudioRecord? = null
     private var codec: MediaCodec? = null
-    private var muxer: MediaMuxer? = null
-    private var muxerStarted = false
-    private var trackIndex = -1
+    private var stagingOut: BufferedOutputStream? = null
+    private var packetsSinceFlush = 0
     private var thread: Thread? = null
 
     override val durationMs: Long
@@ -103,7 +106,7 @@ class M4aRecorder(
             c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             c.start()
             codec = c
-            muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            stagingOut = BufferedOutputStream(FileOutputStream(stagingFile), 32 * 1024)
 
             r.startRecording()
             if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
@@ -147,13 +150,12 @@ class M4aRecorder(
                     feedEncoder(c, pcmBytes, n * 2, bufferInfo)
                 }
             }
-            // 发送 EOS 并刷出最后几帧 AAC 数据
             if (hasAudioData) {
                 signalEndOfStream(c, bufferInfo)
             }
         } catch (_: Exception) {
         } finally {
-            releaseCodecAndMuxer()
+            releaseCodecAndStream()
         }
     }
 
@@ -197,6 +199,7 @@ class M4aRecorder(
 
     private fun drainEncoder(c: MediaCodec, bufferInfo: MediaCodec.BufferInfo, endOfStream: Boolean) {
         val timeout = if (endOfStream) 10_000L else 0L
+        var packetBuf = ByteArray(2048)
         while (true) {
             val outIdx = c.dequeueOutputBuffer(bufferInfo, timeout)
             when {
@@ -204,22 +207,27 @@ class M4aRecorder(
                     if (!endOfStream) break
                 }
                 outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    val m = muxer
-                    if (m != null && !muxerStarted) {
-                        trackIndex = m.addTrack(c.outputFormat)
-                        m.start()
-                        muxerStarted = true
-                    }
+                    // ADTS 头已包含采样率与声道信息，无需单独写入 csd-0
                 }
                 outIdx >= 0 -> {
                     val outBuf = c.getOutputBuffer(outIdx)
                     if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
                         bufferInfo.size = 0
                     }
-                    if (outBuf != null && bufferInfo.size > 0 && muxerStarted) {
+                    if (outBuf != null && bufferInfo.size > 0) {
+                        val size = bufferInfo.size
+                        if (packetBuf.size < size) packetBuf = ByteArray(size)
                         outBuf.position(bufferInfo.offset)
-                        outBuf.limit(bufferInfo.offset + bufferInfo.size)
-                        muxer?.writeSampleData(trackIndex, outBuf, bufferInfo)
+                        outBuf.get(packetBuf, 0, size)
+                        stagingOut?.let { out ->
+                            out.write(buildAdtsHeader(sampleRate, channels, size))
+                            out.write(packetBuf, 0, size)
+                            packetsSinceFlush++
+                            if (packetsSinceFlush >= 40) {
+                                out.flush()
+                                packetsSinceFlush = 0
+                            }
+                        }
                     }
                     c.releaseOutputBuffer(outIdx, false)
                     if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
@@ -238,30 +246,64 @@ class M4aRecorder(
         record = null
         thread?.join(1_500)
         thread = null
-        if (!hasAudioData || !file.exists() || file.length() == 0L) {
+        if (!hasAudioData || !stagingFile.exists() || stagingFile.length() <= 7L) {
+            stagingFile.delete()
+            file.delete()
+            return file
+        }
+        try {
+            AacCodec.adtsToM4a(stagingFile, file)
+            stagingFile.delete()
+        } catch (_: Exception) {
+            // 若封装失败，保留 ADTS 暂存文件以便下次启动重试恢复，避免音频丢失
             file.delete()
         }
         return file
     }
 
-    private fun releaseCodecAndMuxer() {
+    private fun releaseCodecAndStream() {
         codec?.let {
             try { it.stop() } catch (_: Exception) {}
             try { it.release() } catch (_: Exception) {}
         }
         codec = null
-        muxer?.let {
-            try { if (muxerStarted) it.stop() } catch (_: Exception) {}
-            try { it.release() } catch (_: Exception) {}
+        stagingOut?.let {
+            try { it.flush() } catch (_: Exception) {}
+            try { it.close() } catch (_: Exception) {}
         }
-        muxer = null
-        muxerStarted = false
+        stagingOut = null
     }
 
     private fun cleanupFailed() {
         record?.release()
         record = null
-        releaseCodecAndMuxer()
+        releaseCodecAndStream()
+        stagingFile.delete()
         file.delete()
+    }
+
+    companion object {
+        const val STAGING_SUFFIX = ".aac.rec"
+
+        private val ADTS_SAMPLE_RATES = intArrayOf(
+            96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350
+        )
+
+        /** 构造 7 字节 MPEG-4 AAC-LC ADTS 帧头。 */
+        fun buildAdtsHeader(sampleRate: Int, channels: Int, payloadSize: Int): ByteArray {
+            val packetLen = payloadSize + 7
+            val profile = 2 // AAC-LC
+            val freqIdx = ADTS_SAMPLE_RATES.indexOf(sampleRate).takeIf { it >= 0 } ?: 3
+            val chanCfg = channels.coerceIn(1, 2)
+            return byteArrayOf(
+                0xFF.toByte(),
+                0xF1.toByte(),
+                (((profile - 1) shl 6) or (freqIdx shl 2) or (chanCfg shr 2)).toByte(),
+                (((chanCfg and 3) shl 6) or (packetLen shr 11)).toByte(),
+                ((packetLen and 0x7FF) shr 3).toByte(),
+                (((packetLen and 7) shl 5) or 0x1F).toByte(),
+                0xFC.toByte(),
+            )
+        }
     }
 }

@@ -27,9 +27,9 @@ object AacCodec {
         (sampleRate * channels * 4).coerceIn(32_000, 192_000)
 
     fun wavToM4a(src: File, dst: File, bitrate: Int? = null, onProgress: (Float) -> Unit = {}) {
-        val info = WavFile.readInfo(src) ?: throw IOException("无法读取：${src.name}")
-        if (!info.isPcm16) throw IOException("仅支持 16 位 PCM WAV")
-        if (info.dataSize <= 0) throw IOException("音频为空：${src.name}")
+        val info = WavFile.readInfo(src) ?: throw IOException("Cannot read file: ${src.name}")
+        if (!info.isPcm16) throw IOException("Only 16-bit PCM WAV is supported")
+        if (info.dataSize <= 0) throw IOException("Audio is empty: ${src.name}")
 
         val targetBitrate = bitrate ?: bitrateFor(info.sampleRate, info.channels)
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, info.sampleRate, info.channels).apply {
@@ -104,15 +104,15 @@ object AacCodec {
                     }
                 }
             }
-            if (!muxerStarted) throw IOException("编码失败：没有输出数据")
+            if (!muxerStarted) throw IOException("Encoding failed: no output produced")
             muxer.stop()
             muxerStarted = false
             muxer.release()
             muxer = null
-            if (!tmp.renameTo(dst)) throw IOException("无法写入：${dst.name}")
+            if (!tmp.renameTo(dst)) throw IOException("Cannot write file: ${dst.name}")
         } catch (e: Exception) {
             tmp.delete()
-            throw if (e is IOException) e else IOException("M4A 编码失败：${e.message}", e)
+            throw if (e is IOException) e else IOException("M4A encoding failed: ${e.message}", e)
         } finally {
             try { codec.stop() } catch (_: Exception) {}
             codec.release()
@@ -130,7 +130,7 @@ object AacCodec {
             extractor.setDataSource(src.absolutePath)
             val trackIndex = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: throw IOException("文件中没有音轨：${src.name}")
+            } ?: throw IOException("No audio track found in: ${src.name}")
             extractor.selectTrack(trackIndex)
             val inFormat = extractor.getTrackFormat(trackIndex)
             val mime = inFormat.getString(MediaFormat.KEY_MIME)!!
@@ -173,7 +173,7 @@ object AacCodec {
                             channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                             if (f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
                                 f.getInteger(MediaFormat.KEY_PCM_ENCODING) != android.media.AudioFormat.ENCODING_PCM_16BIT
-                            ) throw IOException("不支持的解码输出格式")
+                            ) throw IOException("Unsupported decoder output format")
                         }
                         outIdx >= 0 -> {
                             if (bufferInfo.size > 0) {
@@ -200,7 +200,7 @@ object AacCodec {
             onProgress(1f)
         } catch (e: Exception) {
             dst.delete()
-            throw if (e is IOException) e else IOException("解码失败：${e.message}", e)
+            throw if (e is IOException) e else IOException("Decoding failed: ${e.message}", e)
         } finally {
             codec?.let {
                 try { it.stop() } catch (_: Exception) {}
@@ -575,6 +575,76 @@ object AacCodec {
                 try { if (muxerStarted) it.stop() } catch (_: Exception) {}
                 it.release()
             }
+        }
+    }
+
+    /**
+     * 将抗崩溃的 ADTS AAC 暂存流无损极速封装为标准 M4A（直接包拷贝，无需重编码）。
+     */
+    fun adtsToM4a(adtsFile: File, dst: File) {
+        val extractor = MediaExtractor()
+        val tmp = File(dst.parentFile, dst.name + ".part")
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        try {
+            extractor.setDataSource(adtsFile.absolutePath)
+            val trackIndex = (0 until extractor.trackCount).firstOrNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: throw IOException("No audio track found in ADTS stream")
+            extractor.selectTrack(trackIndex)
+            val format = extractor.getTrackFormat(trackIndex)
+            val sampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                format.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+            } else 48_000
+            val frameDurationUs = (1024L * 1_000_000L) / sampleRate
+            val maxSize = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE).coerceAtLeast(64 * 1024)
+            } else 256 * 1024
+
+            muxer = MediaMuxer(tmp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val outTrack = muxer.addTrack(format)
+            muxer.start()
+            muxerStarted = true
+
+            val buf = ByteBuffer.allocate(maxSize)
+            val info = MediaCodec.BufferInfo()
+            var prevPts = -1L
+            var written = 0
+
+            while (true) {
+                buf.clear()
+                val size = extractor.readSampleData(buf, 0)
+                if (size < 0) break
+                val rawPts = extractor.sampleTime
+                if (rawPts < 0) break
+                val pts = if (prevPts >= 0 && rawPts <= prevPts) prevPts + frameDurationUs else rawPts
+                info.offset = 0
+                info.size = size
+                info.presentationTimeUs = pts
+                info.flags = extractor.sampleFlags
+                buf.position(0)
+                buf.limit(size)
+                muxer.writeSampleData(outTrack, buf, info)
+                prevPts = pts
+                written++
+                extractor.advance()
+            }
+            if (written == 0) throw IOException("Empty ADTS stream")
+            muxer.stop()
+            muxerStarted = false
+            muxer.release()
+            muxer = null
+            if (dst.exists()) dst.delete()
+            if (!tmp.renameTo(dst)) throw IOException("Failed to write M4A file")
+        } catch (e: Exception) {
+            tmp.delete()
+            throw if (e is IOException) e else IOException("ADTS remux failed: ${e.message}", e)
+        } finally {
+            muxer?.let {
+                try { if (muxerStarted) it.stop() } catch (_: Exception) {}
+                it.release()
+            }
+            extractor.release()
         }
     }
 

@@ -112,7 +112,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         bt.startMonitoring()
         cleanupStaleCache()
-        checkForUpdates(silent = true)
+        recoverInterruptedRecordings()
         viewModelScope.launch {
             recorderState.map { it.status to it.file }.distinctUntilChanged().collect { refresh() }
         }
@@ -637,6 +637,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     onDone()
                 }
                 .onFailure { toast(str(R.string.toast_concat_failed, it.message ?: "")) }
+        }
+    }
+
+    private fun recoverInterruptedRecordings() {
+        viewModelScope.launch {
+            val activeFile = recorderState.value.file
+            val count = withContext(Dispatchers.IO) {
+                runCatching { repo.recoverInterruptedRecordings(activeFile) }.getOrDefault(0)
+            }
+            if (count > 0) {
+                toast(str(R.string.toast_recovered_recordings, count))
+                refresh()
+            }
         }
     }
 

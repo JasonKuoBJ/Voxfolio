@@ -91,7 +91,7 @@ object Mp4Chapters {
 
         val topBoxes = readTopLevelBoxes(m4aFile)
         val moovRef = topBoxes.firstOrNull { it.type == "moov" }
-            ?: throw IOException("M4A 文件缺少 moov 盒")
+            ?: throw IOException("M4A file is missing the moov box")
 
         val moovBytes = ByteArray(moovRef.size.toInt())
         RandomAccessFile(m4aFile, "r").use { raf ->
@@ -101,9 +101,9 @@ object Mp4Chapters {
 
         val moovChildren = parseChildBoxes(moovBytes, moovRef.headerSize, moovBytes.size)
         val mvhdBox = moovChildren.firstOrNull { it.type == "mvhd" }
-            ?: throw IOException("M4A 文件缺少 mvhd 盒")
+            ?: throw IOException("M4A file is missing the mvhd box")
         val audioTrakBox = moovChildren.firstOrNull { it.type == "trak" }
-            ?: throw IOException("M4A 文件缺少音频 trak 盒")
+            ?: throw IOException("M4A file is missing the audio trak box")
 
         val mvhdInfo = parseMvhd(moovBytes, mvhdBox)
         val chapterTrackId = maxOf(mvhdInfo.nextTrackId, 2)
