@@ -8,7 +8,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -30,7 +29,6 @@ import com.jasonkuo.dailyrecorder.data.AppSettings
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.data.RecordingRepository
 import com.jasonkuo.dailyrecorder.data.SaveFormat
-import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +68,7 @@ class RecordingService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "recording_live"
+        private const val CHANNEL_ID = "recording_ongoing"
         private const val NOTIFICATION_ID = 1001
         private const val ACTION_START = "start"
         private const val ACTION_STOP = "stop"
@@ -236,9 +234,6 @@ class RecordingService : Service() {
                 }
                 val w = warning
                 _state.update { it.copy(elapsedMs = r.durationMs, level = r.level, warning = w) }
-                if (tick % 10 == 0 && _state.value.status == Status.RECORDING) {
-                    updateNotification()
-                }
                 tick++
                 delay(100)
             }
@@ -333,7 +328,7 @@ class RecordingService : Service() {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notif_channel_recording),
-                NotificationManager.IMPORTANCE_DEFAULT,
+                NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 setSound(null, null)
                 enableVibration(false)
@@ -388,74 +383,19 @@ class RecordingService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val s = _state.value
-        val elapsedStr = formatDuration(s.elapsedMs)
         val isRecording = s.status == Status.RECORDING
         val isPaused = s.status == Status.PAUSED
 
         val extras = Bundle().apply {
-            // Android 16+ 官方 Live Updates 标准字段
+            // Android 16+ 原生 Live Updates 标识（非侵入、不触发国产 ROM 重复刷新）
             putBoolean("android.requestPromotedOngoing", true)
-            if (isRecording) {
-                putCharSequence("android.shortCriticalText", elapsedStr)
-            } else if (isPaused) {
-                putCharSequence("android.shortCriticalText", getString(R.string.home_status_paused))
-            }
-            // 小米澎湃 OS 焦点通知 / 超级岛协议字段（非小米设备自动忽略；小米设备受系统白名单限制）
-            if (isRecording || isPaused) {
-                val appName = getString(R.string.app_name)
-                val statusLabel = if (isRecording) elapsedStr else getString(R.string.home_status_paused)
-                val baseInfo = JSONObject().apply {
-                    put("type", 1)
-                    put("title", appName)
-                    put("content", text)
-                    put("subTitle", statusLabel)
-                }
-                val picInfo = JSONObject().apply {
-                    put("type", 1)
-                    put("pic", "miui.focus.pic_mic")
-                }
-                val smallIsland = JSONObject().apply {
-                    put("combinePicInfo", JSONObject().apply {
-                        put("picInfo", picInfo)
-                        put("progressInfo", JSONObject().apply { put("colorReach", "#FFE53935") })
-                    })
-                }
-                val bigIsland = JSONObject().apply {
-                    put("imageTextInfoLeft", JSONObject().apply {
-                        put("type", 1)
-                        put("picInfo", picInfo)
-                        put("textInfo", JSONObject().apply { put("title", appName) })
-                    })
-                    put("textInfoRight", JSONObject().apply {
-                        put("title", statusLabel)
-                    })
-                }
-                val paramIsland = JSONObject().apply {
-                    put("islandProperty", 1)
-                    put("smallIslandArea", smallIsland)
-                    put("bigIslandArea", bigIsland)
-                }
-                val paramV2 = JSONObject().apply {
-                    put("ticker", "$appName · $statusLabel")
-                    put("tickerPic", "miui.focus.pic_mic")
-                    put("enableFloat", false)
-                    put("updatable", true)
-                    put("baseInfo", baseInfo)
-                    put("param_island", paramIsland)
-                }
-                val focusJson = JSONObject().apply { put("param_v2", paramV2) }
-                putString("miui.focus.param", focusJson.toString())
-                putBundle("miui.focus.pics", Bundle().apply {
-                    putParcelable("miui.focus.pic_mic", Icon.createWithResource(this@RecordingService, R.drawable.ic_mic))
-                })
-            }
         }
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
-            .setSubText(if (isRecording || isPaused) elapsedStr else null)
+            .setSubText(if (isPaused) formatDuration(s.elapsedMs) else null)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -468,6 +408,7 @@ class RecordingService : Service() {
             .addExtras(extras)
 
         if (isRecording) {
+            // 交给系统 Chronometer 原生实时计时，无需每秒 notify()，彻底避免状态栏图标闪烁
             builder.setShowWhen(true)
                 .setUsesChronometer(true)
                 .setWhen(System.currentTimeMillis() - s.elapsedMs)
