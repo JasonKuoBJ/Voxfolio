@@ -70,7 +70,7 @@ class RecordingService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "recording_ongoing"
+        private const val CHANNEL_ID = "recording_active"
         private const val NOTIFICATION_ID = 1001
         private const val ACTION_START = "start"
         private const val ACTION_STOP = "stop"
@@ -327,10 +327,14 @@ class RecordingService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
+            // 清理旧的低优先级通道，使用 IMPORTANCE_DEFAULT（静音无震动）避免被系统折叠进“更多通知”
+            nm.deleteNotificationChannel("recording")
+            nm.deleteNotificationChannel("recording_live")
+            nm.deleteNotificationChannel("recording_ongoing")
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notif_channel_recording),
-                NotificationManager.IMPORTANCE_LOW,
+                NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 setSound(null, null)
                 enableVibration(false)
@@ -414,8 +418,8 @@ class RecordingService : Service() {
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setSilent(true)
             .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
