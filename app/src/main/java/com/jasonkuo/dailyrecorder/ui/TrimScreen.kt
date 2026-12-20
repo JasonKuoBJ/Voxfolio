@@ -2,17 +2,26 @@
 
 package com.jasonkuo.dailyrecorder.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +43,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -39,15 +51,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -59,7 +76,12 @@ import com.jasonkuo.dailyrecorder.audio.WavInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
+
+private enum class TrimHandle { START, END }
 
 @Composable
 fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
@@ -71,17 +93,24 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
     var info by remember { mutableStateOf<WavInfo?>(null) }
     var peaks by remember { mutableStateOf(FloatArray(0)) }
     var range by remember { mutableStateOf(0f..1f) }
+    var activeHandle by remember { mutableStateOf<TrimHandle?>(null) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var viewStart by remember { mutableFloatStateOf(0f) }
     var confirmOverwrite by remember { mutableStateOf(false) }
 
     LaunchedEffect(file) {
         val (i, p) = withContext(Dispatchers.IO) {
             if (file.extension.equals("wav", ignoreCase = true)) {
-                WavFile.readInfo(file) to WavFile.peaks(file, 400)
+                val wavInfo = WavFile.readInfo(file)
+                val buckets = ((wavInfo?.durationMs ?: 0L) / 40L).coerceIn(400L, 4000L).toInt()
+                wavInfo to WavFile.peaks(file, buckets)
             } else {
                 val tmp = File.createTempFile("preview_", ".wav", context.cacheDir)
                 try {
                     AacCodec.decodeToWav(file, tmp)
-                    WavFile.readInfo(tmp) to WavFile.peaks(tmp, 400)
+                    val wavInfo = WavFile.readInfo(tmp)
+                    val buckets = ((wavInfo?.durationMs ?: 0L) / 40L).coerceIn(400L, 4000L).toInt()
+                    wavInfo to WavFile.peaks(tmp, buckets)
                 } catch (_: Exception) {
                     null to FloatArray(0)
                 } finally {
@@ -100,15 +129,51 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
     val endMs = (range.endInclusive * duration).toLong()
     val previewing = playerState.file == file && playerState.isPlaying
 
+    val visibleSpan = 1f / zoom
+    val maxViewStart = (1f - visibleSpan).coerceAtLeast(0f)
+    if (viewStart > maxViewStart) viewStart = maxViewStart
+
+    fun applyZoom(newZoom: Float, focusFrac: Float) {
+        val clamped = newZoom.coerceIn(1f, 20f)
+        val newSpan = 1f / clamped
+        val newStart = (focusFrac - newSpan / 2f).coerceIn(0f, (1f - newSpan).coerceAtLeast(0f))
+        zoom = clamped
+        viewStart = newStart
+    }
+
+    fun focusOnHandle(handle: TrimHandle) {
+        activeHandle = handle
+        val pos = if (handle == TrimHandle.START) range.start else range.endInclusive
+        if (zoom > 1f) {
+            val span = 1f / zoom
+            viewStart = (pos - span / 2f).coerceIn(0f, (1f - span).coerceAtLeast(0f))
+        }
+    }
+
     fun nudgeStart(deltaMs: Long) {
         if (duration <= 0) return
+        activeHandle = TrimHandle.START
         val s = (range.start + deltaMs.toFloat() / duration).coerceIn(0f, range.endInclusive)
         range = s..range.endInclusive
+        if (zoom > 1f) {
+            val span = 1f / zoom
+            if (s < viewStart || s > viewStart + span) {
+                viewStart = (s - span / 2f).coerceIn(0f, (1f - span).coerceAtLeast(0f))
+            }
+        }
     }
+
     fun nudgeEnd(deltaMs: Long) {
         if (duration <= 0) return
+        activeHandle = TrimHandle.END
         val e = (range.endInclusive + deltaMs.toFloat() / duration).coerceIn(range.start, 1f)
         range = range.start..e
+        if (zoom > 1f) {
+            val span = 1f / zoom
+            if (e < viewStart || e > viewStart + span) {
+                viewStart = (e - span / 2f).coerceIn(0f, (1f - span).coerceAtLeast(0f))
+            }
+        }
     }
 
     Scaffold(
@@ -143,7 +208,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(file.nameWithoutExtension, style = MaterialTheme.typography.titleLarge)
             Text(
@@ -151,36 +216,152 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Waveform(
-                peaks = peaks,
-                range = range,
-                playhead = if (playerState.file == file && duration > 0) playerState.positionMs.toFloat() / duration else null,
-                modifier = Modifier.fillMaxWidth().height(160.dp),
-            )
-            RangeSlider(
-                value = range,
-                onValueChange = { range = it },
-                valueRange = 0f..1f,
-            )
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.trim_start), style = MaterialTheme.typography.labelMedium)
-                    Text(formatPrecise(startMs), style = MaterialTheme.typography.titleMedium)
-                    Row {
-                        TextButton(onClick = { nudgeStart(-100) }) { Text("-0.1s") }
-                        TextButton(onClick = { nudgeStart(100) }) { Text("+0.1s") }
-                    }
+            // 缩放工具栏
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = {
+                        val anchor = when (activeHandle) {
+                            TrimHandle.START -> range.start
+                            TrimHandle.END -> range.endInclusive
+                            null -> viewStart + visibleSpan / 2f
+                        }
+                        applyZoom(zoom / 1.6f, anchor)
+                    },
+                    enabled = zoom > 1.01f,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(Icons.Filled.ZoomOut, contentDescription = stringResource(R.string.trim_zoom_out))
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text(stringResource(R.string.trim_end), style = MaterialTheme.typography.labelMedium)
-                    Text(formatPrecise(endMs), style = MaterialTheme.typography.titleMedium)
-                    Row {
-                        TextButton(onClick = { nudgeEnd(-100) }) { Text("-0.1s") }
-                        TextButton(onClick = { nudgeEnd(100) }) { Text("+0.1s") }
+                TextButton(
+                    onClick = { zoom = 1f; viewStart = 0f },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(String.format(Locale.US, "%.1f×", zoom))
+                }
+                IconButton(
+                    onClick = {
+                        val anchor = when (activeHandle) {
+                            TrimHandle.START -> range.start
+                            TrimHandle.END -> range.endInclusive
+                            null -> (range.start + range.endInclusive) / 2f
+                        }
+                        applyZoom(zoom * 1.6f, anchor)
+                    },
+                    enabled = zoom < 19.9f,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(Icons.Filled.ZoomIn, contentDescription = stringResource(R.string.trim_zoom_in))
+                }
+                Spacer(Modifier.weight(1f))
+                val winStartMs = (viewStart * duration).toLong()
+                val winEndMs = ((viewStart + visibleSpan).coerceAtMost(1f) * duration).toLong()
+                Text(
+                    "${formatPrecise(winStartMs)} – ${formatPrecise(winEndMs)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // 选中移动轴时的实时浮标提示
+            Box(Modifier.fillMaxWidth()) {
+                InteractiveWaveform(
+                    peaks = peaks,
+                    range = range,
+                    viewStart = viewStart,
+                    zoom = zoom,
+                    activeHandle = activeHandle,
+                    playhead = if (playerState.file == file && duration > 0) playerState.positionMs.toFloat() / duration else null,
+                    onRangeChange = { range = it },
+                    onActiveHandleChange = { activeHandle = it },
+                    onViewportChange = { newZoom, newStart ->
+                        zoom = newZoom
+                        viewStart = newStart
+                    },
+                    modifier = Modifier.fillMaxWidth().height(176.dp),
+                )
+                activeHandle?.let { handle ->
+                    val label = if (handle == TrimHandle.START) {
+                        "${stringResource(R.string.trim_start)} ${formatPrecise(startMs)}"
+                    } else {
+                        "${stringResource(R.string.trim_end)} ${formatPrecise(endMs)}"
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiary,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .align(if (handle == TrimHandle.START) Alignment.TopStart else Alignment.TopEnd)
+                            .padding(8.dp),
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
                     }
                 }
             }
+
+            // 放大时显示全局缩略滚动条
+            if (zoom > 1.01f) {
+                OverviewBar(
+                    range = range,
+                    viewStart = viewStart,
+                    visibleSpan = visibleSpan,
+                    modifier = Modifier.fillMaxWidth().height(12.dp),
+                )
+            }
+
+            Text(
+                stringResource(R.string.trim_zoom_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            RangeSlider(
+                value = range,
+                onValueChange = { next ->
+                    val dStart = abs(next.start - range.start)
+                    val dEnd = abs(next.endInclusive - range.endInclusive)
+                    if (dStart > dEnd) activeHandle = TrimHandle.START
+                    else if (dEnd > dStart) activeHandle = TrimHandle.END
+                    range = next
+                },
+                valueRange = 0f..1f,
+            )
+
+            // 起点 / 终点卡片（点击可选中并定位到对应移动轴）
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                HandleCard(
+                    title = stringResource(R.string.trim_start),
+                    timeText = formatPrecise(startMs),
+                    active = activeHandle == TrimHandle.START,
+                    onSelect = { focusOnHandle(TrimHandle.START) },
+                    onNudgeMinus1s = { nudgeStart(-1000) },
+                    onNudgeMinus = { nudgeStart(-100) },
+                    onNudgePlus = { nudgeStart(100) },
+                    onNudgePlus1s = { nudgeStart(1000) },
+                    modifier = Modifier.weight(1f),
+                )
+                HandleCard(
+                    title = stringResource(R.string.trim_end),
+                    timeText = formatPrecise(endMs),
+                    active = activeHandle == TrimHandle.END,
+                    onSelect = { focusOnHandle(TrimHandle.END) },
+                    onNudgeMinus1s = { nudgeEnd(-1000) },
+                    onNudgeMinus = { nudgeEnd(-100) },
+                    onNudgePlus = { nudgeEnd(100) },
+                    onNudgePlus1s = { nudgeEnd(1000) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
             Text(
                 stringResource(R.string.trim_keep_segment, formatPrecise(endMs - startMs)),
                 style = MaterialTheme.typography.bodyLarge,
@@ -196,7 +377,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 Text(stringResource(if (previewing) R.string.trim_preview_stop else R.string.trim_preview_start))
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { confirmOverwrite = true }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.trim_overwrite))
@@ -223,48 +404,300 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Waveform(
-    peaks: FloatArray,
-    range: ClosedFloatingPointRange<Float>,
-    playhead: Float?,
+private fun HandleCard(
+    title: String,
+    timeText: String,
+    active: Boolean,
+    onSelect: () -> Unit,
+    onNudgeMinus1s: () -> Unit,
+    onNudgeMinus: () -> Unit,
+    onNudgePlus: () -> Unit,
+    onNudgePlus1s: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selected = MaterialTheme.colorScheme.primary
-    val unselected = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-    val playheadColor = MaterialTheme.colorScheme.tertiary
-    val background = MaterialTheme.colorScheme.surfaceVariant
-
-    Canvas(modifier.clip(RoundedCornerShape(12.dp)).background(background)) {
-        val w = size.width
-        val h = size.height
-        val mid = h / 2
-        val n = peaks.size
-        if (n > 0) {
-            val barW = w / n
-            for (i in 0 until n) {
-                val x = i * barW + barW / 2
-                val frac = (i + 0.5f) / n
-                val amp = max(1f, peaks[i] * mid * 0.92f)
-                drawLine(
-                    color = if (frac >= range.start && frac <= range.endInclusive) selected else unselected,
-                    start = Offset(x, mid - amp),
-                    end = Offset(x, mid + amp),
-                    strokeWidth = max(1f, barW * 0.7f),
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = if (active) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = modifier.clickable(onClick = onSelect),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (active) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(4.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.trim_handle_active),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+            Text(timeText, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                NudgeChip("-0.1s", onClick = onNudgeMinus, modifier = Modifier.weight(1f))
+                NudgeChip("+0.1s", onClick = onNudgePlus, modifier = Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                NudgeChip("-1s", onClick = onNudgeMinus1s, modifier = Modifier.weight(1f))
+                NudgeChip("+1s", onClick = onNudgePlus1s, modifier = Modifier.weight(1f))
             }
         }
-        // 未选中区域加暗
-        val shade = Color.Black.copy(alpha = 0.12f)
-        drawRect(shade, topLeft = Offset.Zero, size = Size(range.start * w, h))
-        drawRect(shade, topLeft = Offset(range.endInclusive * w, 0f), size = Size((1 - range.endInclusive) * w, h))
-        // 选区边界
-        val edge = 2.dp.toPx()
-        drawLine(selected, Offset(range.start * w, 0f), Offset(range.start * w, h), strokeWidth = edge)
-        drawLine(selected, Offset(range.endInclusive * w, 0f), Offset(range.endInclusive * w, h), strokeWidth = edge)
-        // 播放头
-        playhead?.let {
-            val x = it.coerceIn(0f, 1f) * w
-            drawLine(playheadColor, Offset(x, 0f), Offset(x, h), strokeWidth = edge)
+    }
+}
+
+@Composable
+private fun NudgeChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Box(
+            Modifier.padding(vertical = 5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+            )
         }
+    }
+}
+
+@Composable
+private fun OverviewBar(
+    range: ClosedFloatingPointRange<Float>,
+    viewStart: Float,
+    visibleSpan: Float,
+    modifier: Modifier = Modifier,
+) {
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val selColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    val viewColor = MaterialTheme.colorScheme.primary
+    Canvas(modifier.clip(RoundedCornerShape(6.dp)).background(trackColor)) {
+        val w = size.width
+        val h = size.height
+        drawRect(
+            color = selColor,
+            topLeft = Offset(range.start * w, 0f),
+            size = Size((range.endInclusive - range.start) * w, h),
+        )
+        drawRoundRect(
+            color = viewColor,
+            topLeft = Offset(viewStart * w, 0f),
+            size = Size(max(8.dp.toPx(), visibleSpan * w), h),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+        )
+    }
+}
+
+@Composable
+private fun InteractiveWaveform(
+    peaks: FloatArray,
+    range: ClosedFloatingPointRange<Float>,
+    viewStart: Float,
+    zoom: Float,
+    activeHandle: TrimHandle?,
+    playhead: Float?,
+    onRangeChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    onActiveHandleChange: (TrimHandle?) -> Unit,
+    onViewportChange: (newZoom: Float, newViewStart: Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val selectedColor = MaterialTheme.colorScheme.primary
+    val activeColor = MaterialTheme.colorScheme.tertiary
+    val unselectedColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    val playheadColor = MaterialTheme.colorScheme.secondary
+    val background = MaterialTheme.colorScheme.surfaceVariant
+
+    val curRange by rememberUpdatedState(range)
+    val curZoom by rememberUpdatedState(zoom)
+    val curViewStart by rememberUpdatedState(viewStart)
+
+    Canvas(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(background)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val w = size.width.toFloat().coerceAtLeast(1f)
+                    val span = 1f / curZoom
+                    val startX = ((curRange.start - curViewStart) / span) * w
+                    val endX = ((curRange.endInclusive - curViewStart) / span) * w
+                    val hitSlop = 32.dp.toPx()
+
+                    val distStart = abs(down.position.x - startX)
+                    val distEnd = abs(down.position.x - endX)
+                    var draggingHandle: TrimHandle? = when {
+                        distStart <= hitSlop && distStart <= distEnd -> TrimHandle.START
+                        distEnd <= hitSlop -> TrimHandle.END
+                        else -> null
+                    }
+                    if (draggingHandle != null) {
+                        onActiveHandleChange(draggingHandle)
+                    }
+
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.size >= 2) {
+                            // 双指捏合缩放 + 平移
+                            draggingHandle = null
+                            val zChange = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            val centroid = event.calculateCentroid()
+                            if (zChange != 1f || pan.x != 0f) {
+                                val oldZoom = curZoom
+                                val newZoom = (oldZoom * zChange).coerceIn(1f, 20f)
+                                val oldSpan = 1f / oldZoom
+                                val newSpan = 1f / newZoom
+                                val cFrac = (centroid.x / w).coerceIn(0f, 1f)
+                                val focusAudio = curViewStart + cFrac * oldSpan
+                                val panned = focusAudio - cFrac * newSpan - (pan.x / w) * newSpan
+                                onViewportChange(newZoom, panned.coerceIn(0f, (1f - newSpan).coerceAtLeast(0f)))
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } else if (pressed.size == 1) {
+                            val change = pressed.first()
+                            val dx = change.position.x - change.previousPosition.x
+                            if (dx != 0f) {
+                                val curSpan = 1f / curZoom
+                                when (draggingHandle) {
+                                    TrimHandle.START -> {
+                                        val nextStart = (curViewStart + (change.position.x / w) * curSpan)
+                                            .coerceIn(0f, curRange.endInclusive)
+                                        onRangeChange(nextStart..curRange.endInclusive)
+                                        change.consume()
+                                    }
+                                    TrimHandle.END -> {
+                                        val nextEnd = (curViewStart + (change.position.x / w) * curSpan)
+                                            .coerceIn(curRange.start, 1f)
+                                        onRangeChange(curRange.start..nextEnd)
+                                        change.consume()
+                                    }
+                                    null -> if (curZoom > 1.01f) {
+                                        val nextViewStart = (curViewStart - (dx / w) * curSpan)
+                                            .coerceIn(0f, (1f - curSpan).coerceAtLeast(0f))
+                                        onViewportChange(curZoom, nextViewStart)
+                                        change.consume()
+                                    }
+                                }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+    ) {
+        val w = size.width
+        val h = size.height
+        val mid = h / 2f
+        val n = peaks.size
+        val span = 1f / zoom
+        val viewEnd = (viewStart + span).coerceAtMost(1f)
+
+        if (n > 0) {
+            val firstIdx = (viewStart * n).toInt().coerceIn(0, n - 1)
+            val lastIdx = (viewEnd * n).toInt().coerceIn(firstIdx, n - 1)
+            val visibleCount = (lastIdx - firstIdx + 1).coerceAtLeast(1)
+            // 当缩放到很宽时采样合并成最多 ~240 根柱子，保持绘制流畅且清晰
+            val maxBars = 240
+            val step = max(1, visibleCount / maxBars)
+            val barCount = (visibleCount + step - 1) / step
+            val barW = w / barCount
+
+            var bar = 0
+            var idx = firstIdx
+            while (idx <= lastIdx && bar < barCount) {
+                var peak = 0f
+                val groupEnd = min(lastIdx + 1, idx + step)
+                for (j in idx until groupEnd) {
+                    if (peaks[j] > peak) peak = peaks[j]
+                }
+                val frac = (idx + step / 2f) / n
+                val x = bar * barW + barW / 2f
+                val amp = max(1.5f, peak * mid * 0.86f)
+                drawLine(
+                    color = if (frac >= range.start && frac <= range.endInclusive) selectedColor else unselectedColor,
+                    start = Offset(x, mid - amp),
+                    end = Offset(x, mid + amp),
+                    strokeWidth = max(1.2f, barW * 0.68f),
+                )
+                idx += step
+                bar++
+            }
+        }
+
+        fun fracToX(f: Float): Float = ((f - viewStart) / span) * w
+
+        val startX = fracToX(range.start)
+        val endX = fracToX(range.endInclusive)
+        val shade = Color.Black.copy(alpha = 0.16f)
+
+        // 未选中区域加暗
+        if (startX > 0f) {
+            drawRect(shade, topLeft = Offset.Zero, size = Size(min(w, startX), h))
+        }
+        if (endX < w) {
+            val left = max(0f, endX)
+            drawRect(shade, topLeft = Offset(left, 0f), size = Size(w - left, h))
+        }
+
+        // 播放头
+        playhead?.let { p ->
+            if (p in viewStart..viewEnd) {
+                val x = fracToX(p)
+                drawLine(playheadColor, Offset(x, 0f), Offset(x, h), strokeWidth = 2.dp.toPx())
+            }
+        }
+
+        // 起点与终点移动轴（选中时加粗并高亮圆点手柄）
+        fun drawHandle(x: Float, isActive: Boolean) {
+            if (x < -12.dp.toPx() || x > w + 12.dp.toPx()) return
+            val clampedX = x.coerceIn(0f, w)
+            val color = if (isActive) activeColor else selectedColor
+            val lineW = if (isActive) 3.5.dp.toPx() else 2.dp.toPx()
+            val knobR = if (isActive) 10.dp.toPx() else 7.dp.toPx()
+            drawLine(color, Offset(clampedX, 0f), Offset(clampedX, h), strokeWidth = lineW)
+            drawCircle(color = color, radius = knobR, center = Offset(clampedX, h - knobR - 6.dp.toPx()))
+            if (isActive) {
+                drawCircle(color = Color.White, radius = 3.5.dp.toPx(), center = Offset(clampedX, h - knobR - 6.dp.toPx()))
+            }
+        }
+
+        drawHandle(startX, activeHandle == TrimHandle.START)
+        drawHandle(endX, activeHandle == TrimHandle.END)
     }
 }

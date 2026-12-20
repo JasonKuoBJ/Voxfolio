@@ -115,6 +115,11 @@
     <string name="trim_overwrite_title">覆盖原文件</string>
     <string name="trim_overwrite_message">将只保留 %1$s – %2$s 之间的内容，原文件其余部分会被永久删除。</string>
     <string name="trim_overwrite_confirm">覆盖</string>
+    <string name="trim_zoom_in">放大波形</string>
+    <string name="trim_zoom_out">缩小波形</string>
+    <string name="trim_zoom_reset">重置缩放</string>
+    <string name="trim_handle_active">已选中</string>
+    <string name="trim_zoom_hint">双指或点 +/- 缩放 · 拖动波形上的滑轴或左右平移</string>
 
     <!-- Concat Screen -->
     <string name="concat_title">合并录音</string>

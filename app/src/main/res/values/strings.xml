@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VoiceBind</string>
+    <string name="app_name">Voxfolio</string>
 
     <!-- Common -->
     <string name="common_back">Back</string>
@@ -115,6 +115,11 @@
     <string name="trim_overwrite_title">Overwrite Original</string>
     <string name="trim_overwrite_message">Only %1$s – %2$s will be kept. The rest of the original file will be permanently removed.</string>
     <string name="trim_overwrite_confirm">Overwrite</string>
+    <string name="trim_zoom_in">Zoom in</string>
+    <string name="trim_zoom_out">Zoom out</string>
+    <string name="trim_zoom_reset">Reset zoom</string>
+    <string name="trim_handle_active">Active</string>
+    <string name="trim_zoom_hint">Pinch or tap +/- to zoom · Drag handles or pan waveform</string>
 
     <!-- Concat Screen -->
     <string name="concat_title">Merge Recordings</string>

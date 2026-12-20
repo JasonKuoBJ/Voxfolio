@@ -8,8 +8,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -18,13 +20,17 @@ import com.jasonkuo.dailyrecorder.MainActivity
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.AudioFocusHelper
+import com.jasonkuo.dailyrecorder.audio.AudioRecorder
 import com.jasonkuo.dailyrecorder.audio.BluetoothMicManager
+import com.jasonkuo.dailyrecorder.audio.M4aRecorder
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import com.jasonkuo.dailyrecorder.audio.WavRecorder
+import com.jasonkuo.dailyrecorder.ui.formatDuration
 import com.jasonkuo.dailyrecorder.data.AppSettings
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.data.RecordingRepository
 import com.jasonkuo.dailyrecorder.data.SaveFormat
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +70,7 @@ class RecordingService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "recording"
+        private const val CHANNEL_ID = "recording_live"
         private const val NOTIFICATION_ID = 1001
         private const val ACTION_START = "start"
         private const val ACTION_STOP = "stop"
@@ -99,7 +105,8 @@ class RecordingService : Service() {
     private lateinit var bt: BluetoothMicManager
     private lateinit var repo: RecordingRepository
     private lateinit var focus: AudioFocusHelper
-    private var recorder: WavRecorder? = null
+    private var recorder: AudioRecorder? = null
+    private var directM4a = false
     private var startJob: Job? = null
     private var tickerJob: Job? = null
 
@@ -150,37 +157,73 @@ class RecordingService : Service() {
             } else null
 
             focus.request()
-            val file = repo.newRecordingFile("wav")
             val quality = AppSettings.currentQuality(this@RecordingService)
+            val saveFormat = AppSettings.currentFormat(this@RecordingService)
             val rates = if (useBluetooth) intArrayOf(16000, 8000, 48000) else intArrayOf(48000, 44100, 16000)
             val preferStereo = !useBluetooth && quality.stereo
-            val r = WavRecorder(file, device, rates, preferStereo = preferStereo)
-            val started = try {
-                withContext(Dispatchers.IO) { r.start() }
-            } catch (e: CancellationException) {
-                // 准备阶段被用户停止：确保录音线程不会泄漏
-                withContext(NonCancellable + Dispatchers.IO) { r.stop() }
-                throw e
+
+            var activeFile: File
+            var activeRecorder: AudioRecorder? = null
+            var usedDirectM4a = false
+
+            if (saveFormat == SaveFormat.M4A) {
+                val m4aFile = repo.newRecordingFile("m4a")
+                val m4aRec = M4aRecorder(
+                    file = m4aFile,
+                    preferredDevice = device,
+                    candidateRates = rates,
+                    preferStereo = preferStereo,
+                    bitrateProvider = { sr, ch -> quality.bitrateFor(sr, ch) },
+                )
+                val ok = try {
+                    withContext(Dispatchers.IO) { m4aRec.start() }
+                } catch (e: CancellationException) {
+                    withContext(NonCancellable + Dispatchers.IO) { m4aRec.stop() }
+                    throw e
+                }
+                if (ok) {
+                    activeFile = m4aFile
+                    activeRecorder = m4aRec
+                    usedDirectM4a = true
+                } else {
+                    m4aFile.delete()
+                    activeFile = repo.newRecordingFile("wav")
+                }
+            } else {
+                activeFile = repo.newRecordingFile("wav")
             }
-            if (!started) {
-                fail(getString(R.string.err_mic_init_failed))
-                return@launch
+
+            if (activeRecorder == null) {
+                val wavRec = WavRecorder(activeFile, device, rates, preferStereo = preferStereo)
+                val ok = try {
+                    withContext(Dispatchers.IO) { wavRec.start() }
+                } catch (e: CancellationException) {
+                    withContext(NonCancellable + Dispatchers.IO) { wavRec.stop() }
+                    throw e
+                }
+                if (!ok) {
+                    fail(getString(R.string.err_mic_init_failed))
+                    return@launch
+                }
+                activeRecorder = wavRec
             }
-            recorder = r
+
+            recorder = activeRecorder
+            directM4a = usedDirectM4a
             _state.value = RecorderState(
                 status = Status.RECORDING,
-                file = file,
+                file = activeFile,
                 usingBluetooth = useBluetooth,
                 deviceName = deviceName ?: getString(if (useBluetooth) R.string.mic_bluetooth else R.string.mic_phone),
-                sampleRate = r.sampleRate,
-                channels = r.channels,
+                sampleRate = activeRecorder.sampleRate,
+                channels = activeRecorder.channels,
             )
             updateNotification()
-            startTicker(r, useBluetooth)
+            startTicker(activeRecorder, useBluetooth)
         }
     }
 
-    private fun startTicker(r: WavRecorder, useBluetooth: Boolean) {
+    private fun startTicker(r: AudioRecorder, useBluetooth: Boolean) {
         tickerJob?.cancel()
         tickerJob = scope.launch {
             var tick = 0
@@ -193,6 +236,9 @@ class RecordingService : Service() {
                 }
                 val w = warning
                 _state.update { it.copy(elapsedMs = r.durationMs, level = r.level, warning = w) }
+                if (tick % 10 == 0 && _state.value.status == Status.RECORDING) {
+                    updateNotification()
+                }
                 tick++
                 delay(100)
             }
@@ -211,13 +257,16 @@ class RecordingService : Service() {
         startJob?.cancel()
         tickerJob?.cancel()
         val r = recorder
+        val wasDirectM4a = directM4a
         recorder = null
+        directM4a = false
         scope.launch {
-            val wavFile = withContext(Dispatchers.IO) { r?.stop() }
+            val recordedFile = withContext(Dispatchers.IO) { r?.stop() }
             bt.releaseRoute()
             focus.abandon()
-            if (wavFile == null || !wavFile.exists() || wavFile.length() <= WavFile.HEADER_SIZE) {
-                wavFile?.let { f ->
+            val minValidBytes = if (wasDirectM4a) 128L else WavFile.HEADER_SIZE.toLong()
+            if (recordedFile == null || !recordedFile.exists() || recordedFile.length() <= minValidBytes) {
+                recordedFile?.let { f ->
                     f.delete()
                     f.parentFile?.let { dir -> if (dir.listFiles().isNullOrEmpty()) dir.delete() }
                 }
@@ -226,19 +275,20 @@ class RecordingService : Service() {
                 stopSelf()
                 return@launch
             }
-            var savedFile: File? = wavFile
+            var savedFile: File? = recordedFile
             var encodeError: String? = null
-            if (AppSettings.currentFormat(this@RecordingService) == SaveFormat.M4A) {
+            // 仅在实时 M4A 编码器回落到 WAV 时才需要事后转码
+            if (!wasDirectM4a && AppSettings.currentFormat(this@RecordingService) == SaveFormat.M4A) {
                 _state.update { it.copy(status = Status.SAVING, level = 0f) }
                 updateNotification()
                 val quality = AppSettings.currentQuality(this@RecordingService)
                 val m4aResult = withContext(Dispatchers.IO) {
                     runCatching {
-                        val m4a = repo.uniqueFile(wavFile.parentFile!!, wavFile.nameWithoutExtension, "m4a")
-                        val info = WavFile.readInfo(wavFile)
+                        val m4a = repo.uniqueFile(recordedFile.parentFile!!, recordedFile.nameWithoutExtension, "m4a")
+                        val info = WavFile.readInfo(recordedFile)
                         val bitrate = info?.let { quality.bitrateFor(it.sampleRate, it.channels) }
-                        AacCodec.wavToM4a(wavFile, m4a, bitrate = bitrate)
-                        wavFile.delete()
+                        AacCodec.wavToM4a(recordedFile, m4a, bitrate = bitrate)
+                        recordedFile.delete()
                         m4a
                     }
                 }
@@ -280,9 +330,17 @@ class RecordingService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_recording), NotificationManager.IMPORTANCE_LOW)
-            )
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.notif_channel_recording),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            nm.createNotificationChannel(channel)
         }
     }
 
@@ -329,20 +387,101 @@ class RecordingService : Service() {
             Intent(this, RecordingService::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val s = _state.value
+        val elapsedStr = formatDuration(s.elapsedMs)
+        val isRecording = s.status == Status.RECORDING
+        val isPaused = s.status == Status.PAUSED
+
+        val extras = Bundle().apply {
+            // Android 16+ 官方 Live Updates 标准字段
+            putBoolean("android.requestPromotedOngoing", true)
+            if (isRecording) {
+                putCharSequence("android.shortCriticalText", elapsedStr)
+            } else if (isPaused) {
+                putCharSequence("android.shortCriticalText", getString(R.string.home_status_paused))
+            }
+            // 小米澎湃 OS 焦点通知 / 超级岛协议字段（非小米设备自动忽略；小米设备受系统白名单限制）
+            if (isRecording || isPaused) {
+                val appName = getString(R.string.app_name)
+                val statusLabel = if (isRecording) elapsedStr else getString(R.string.home_status_paused)
+                val baseInfo = JSONObject().apply {
+                    put("type", 1)
+                    put("title", appName)
+                    put("content", text)
+                    put("subTitle", statusLabel)
+                }
+                val picInfo = JSONObject().apply {
+                    put("type", 1)
+                    put("pic", "miui.focus.pic_mic")
+                }
+                val smallIsland = JSONObject().apply {
+                    put("combinePicInfo", JSONObject().apply {
+                        put("picInfo", picInfo)
+                        put("progressInfo", JSONObject().apply { put("colorReach", "#FFE53935") })
+                    })
+                }
+                val bigIsland = JSONObject().apply {
+                    put("imageTextInfoLeft", JSONObject().apply {
+                        put("type", 1)
+                        put("picInfo", picInfo)
+                        put("textInfo", JSONObject().apply { put("title", appName) })
+                    })
+                    put("textInfoRight", JSONObject().apply {
+                        put("title", statusLabel)
+                    })
+                }
+                val paramIsland = JSONObject().apply {
+                    put("islandProperty", 1)
+                    put("smallIslandArea", smallIsland)
+                    put("bigIslandArea", bigIsland)
+                }
+                val paramV2 = JSONObject().apply {
+                    put("ticker", "$appName · $statusLabel")
+                    put("tickerPic", "miui.focus.pic_mic")
+                    put("enableFloat", false)
+                    put("updatable", true)
+                    put("baseInfo", baseInfo)
+                    put("param_island", paramIsland)
+                }
+                val focusJson = JSONObject().apply { put("param_v2", paramV2) }
+                putString("miui.focus.param", focusJson.toString())
+                putBundle("miui.focus.pics", Bundle().apply {
+                    putParcelable("miui.focus.pic_mic", Icon.createWithResource(this@RecordingService, R.drawable.ic_mic))
+                })
+            }
+        }
+
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
+            .setSubText(if (isRecording || isPaused) elapsedStr else null)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setColor(0xFFE53935.toInt())
+            .setColorized(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        when (_state.value.status) {
+            .addExtras(extras)
+
+        if (isRecording) {
+            builder.setShowWhen(true)
+                .setUsesChronometer(true)
+                .setWhen(System.currentTimeMillis() - s.elapsedMs)
+        } else {
+            builder.setShowWhen(false)
+                .setUsesChronometer(false)
+        }
+
+        when (s.status) {
             Status.RECORDING -> builder.addAction(0, getString(R.string.notif_action_pause), action(ACTION_PAUSE, 1))
             Status.PAUSED -> builder.addAction(0, getString(R.string.notif_action_resume), action(ACTION_RESUME, 2))
             else -> {}
         }
-        if (_state.value.status == Status.RECORDING || _state.value.status == Status.PAUSED) {
+        if (isRecording || isPaused) {
             builder.addAction(0, getString(R.string.notif_action_stop), action(ACTION_STOP, 3))
         }
         return builder.build()

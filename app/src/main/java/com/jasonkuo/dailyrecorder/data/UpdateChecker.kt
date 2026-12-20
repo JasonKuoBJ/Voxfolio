@@ -25,7 +25,7 @@ data class ReleaseInfo(
  * 需在 IO 线程调用网络方法。
  */
 object UpdateChecker {
-    private const val LATEST_API = "https://api.github.com/repos/JasonKuoBJ/VoiceBind/releases/latest"
+    private const val LATEST_API = "https://api.github.com/repos/JasonKuoBJ/Voxfolio/releases/latest"
 
     fun currentVersion(context: Context): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
@@ -37,7 +37,7 @@ object UpdateChecker {
             connectTimeout = 10_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "VoiceBind-Android")
+            setRequestProperty("User-Agent", "Voxfolio-Android")
         }
         try {
             val code = conn.responseCode
@@ -47,7 +47,7 @@ object UpdateChecker {
             val tag = json.optString("tag_name", "").trim()
             val cleanVer = tag.removePrefix("v").removePrefix("V")
             val notes = json.optString("body", "").trim()
-            val htmlUrl = json.optString("html_url", "https://github.com/JasonKuoBJ/VoiceBind/releases")
+            val htmlUrl = json.optString("html_url", "https://github.com/JasonKuoBJ/Voxfolio/releases")
 
             var apkUrl: String? = null
             var apkSize = 0L
@@ -83,8 +83,8 @@ object UpdateChecker {
     }
 
     fun downloadApk(context: Context, apkUrl: String, onProgress: (Float) -> Unit): File {
-        val dst = File(context.cacheDir, "voicebind_update.apk")
-        val tmp = File(context.cacheDir, "voicebind_update.apk.part")
+        val dst = File(context.cacheDir, "voxfolio_update.apk")
+        val tmp = File(context.cacheDir, "voxfolio_update.apk.part")
         var url = apkUrl
         var redirects = 0
         var conn: HttpURLConnection
@@ -93,7 +93,7 @@ object UpdateChecker {
                 instanceFollowRedirects = false
                 connectTimeout = 15_000
                 readTimeout = 30_000
-                setRequestProperty("User-Agent", "VoiceBind-Android")
+                setRequestProperty("User-Agent", "Voxfolio-Android")
             }
             val code = conn.responseCode
             if (code in 301..308 && redirects < 6) {

@@ -33,7 +33,7 @@ object AacCodec {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, info.sampleRate, info.channels).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate)
-            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16 * 1024)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 64 * 1024)
         }
         val tmp = File(dst.parentFile, dst.name + ".part")
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
@@ -48,7 +48,7 @@ object AacCodec {
             RandomAccessFile(src, "r").use { raf ->
                 raf.seek(info.dataOffset)
                 val ba = info.blockAlign
-                val chunk = ByteArray(8192 / ba * ba)
+                val chunk = ByteArray(32768 / ba * ba)
                 var remaining = info.dataSize
                 var frames = 0L
                 var inputDone = false
@@ -77,23 +77,27 @@ object AacCodec {
                         }
                     }
 
-                    val outIdx = codec.dequeueOutputBuffer(bufferInfo, TIMEOUT_US)
-                    when {
-                        outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                            track = muxer.addTrack(codec.outputFormat)
-                            muxer.start()
-                            muxerStarted = true
-                        }
-                        outIdx >= 0 -> {
-                            val out = codec.getOutputBuffer(outIdx)!!
-                            if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) bufferInfo.size = 0
-                            if (bufferInfo.size > 0 && muxerStarted) {
-                                out.position(bufferInfo.offset)
-                                out.limit(bufferInfo.offset + bufferInfo.size)
-                                muxer.writeSampleData(track, out, bufferInfo)
+                    // 每次输入后循环排空所有可用输出缓冲，大幅加快长音频编码速度
+                    while (!outputDone) {
+                        val outIdx = codec.dequeueOutputBuffer(bufferInfo, if (inputDone) TIMEOUT_US else 0L)
+                        when {
+                            outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> break
+                            outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                                track = muxer.addTrack(codec.outputFormat)
+                                muxer.start()
+                                muxerStarted = true
                             }
-                            codec.releaseOutputBuffer(outIdx, false)
-                            if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                            outIdx >= 0 -> {
+                                val out = codec.getOutputBuffer(outIdx)!!
+                                if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) bufferInfo.size = 0
+                                if (bufferInfo.size > 0 && muxerStarted) {
+                                    out.position(bufferInfo.offset)
+                                    out.limit(bufferInfo.offset + bufferInfo.size)
+                                    muxer.writeSampleData(track, out, bufferInfo)
+                                }
+                                codec.releaseOutputBuffer(outIdx, false)
+                                if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                            }
                         }
                     }
                 }

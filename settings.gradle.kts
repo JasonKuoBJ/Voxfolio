@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VoiceBind"
+rootProject.name = "Voxfolio"
 include(":app")

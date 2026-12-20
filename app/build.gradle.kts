@@ -21,8 +21,8 @@ android {
         applicationId = "com.jasonkuo.dailyrecorder"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     signingConfigs {
@@ -84,7 +84,7 @@ tasks.configureEach {
         val variant = if (name == "assembleRelease") "release" else "debug"
         val srcName = "app-$variant.apk"
         val ver = android.defaultConfig.versionName ?: "1.0.0"
-        val outName = if (name == "assembleRelease") "VoiceBind-v$ver.apk" else "VoiceBind-v$ver-debug.apk"
+        val outName = if (name == "assembleRelease") "Voxfolio-v$ver.apk" else "Voxfolio-v$ver-debug.apk"
         doLast {
             val apk = layout.buildDirectory.file("outputs/apk/$variant/$srcName").get().asFile
             val renamed = File(apk.parentFile, outName)

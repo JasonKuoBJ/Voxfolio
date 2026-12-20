@@ -21,14 +21,14 @@ class WavRecorder(
     private val candidateRates: IntArray,
     private val preferStereo: Boolean = false,
     private val audioSource: Int = MediaRecorder.AudioSource.MIC,
-) {
-    var sampleRate: Int = 0
+) : AudioRecorder {
+    override var sampleRate: Int = 0
         private set
-    var channels: Int = 1
+    override var channels: Int = 1
         private set
 
-    @Volatile var paused = false
-    @Volatile var level: Float = 0f
+    @Volatile override var paused = false
+    @Volatile override var level: Float = 0f
         private set
     @Volatile private var dataBytes = 0L
     @Volatile private var running = false
@@ -36,11 +36,11 @@ class WavRecorder(
     private var record: AudioRecord? = null
     private var thread: Thread? = null
 
-    val durationMs: Long
+    override val durationMs: Long
         get() = if (sampleRate == 0) 0 else dataBytes * 1000 / (sampleRate * 2L * channels)
 
     @SuppressLint("MissingPermission")
-    fun start(): Boolean {
+    override fun start(): Boolean {
         val channelConfigs = if (preferStereo) {
             listOf(AudioFormat.CHANNEL_IN_STEREO to 2, AudioFormat.CHANNEL_IN_MONO to 1)
         } else {
@@ -121,7 +121,7 @@ class WavRecorder(
     }
 
     /** 停止录音并回填 WAV 头中的长度信息。 */
-    fun stop(): File {
+    override fun stop(): File {
         val wasStarted = thread != null
         running = false
         thread?.join(2_000)
