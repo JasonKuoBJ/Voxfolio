@@ -91,6 +91,8 @@
     <string name="row_cd_play_pause">Play / Pause</string>
     <string name="row_cd_trim">Trim</string>
     <string name="row_latest_merged_badge">Latest</string>
+    <string name="row_chapters_btn">Chapters (%1$d)</string>
+    <string name="err_low_storage">Storage is low (under 50 MB). Please free up space before recording.</string>
     <string name="menu_convert_to_m4a">Convert to M4A</string>
     <string name="menu_file_details">File details</string>
     <string name="detail_title">File Details</string>

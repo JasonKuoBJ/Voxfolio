@@ -1,5 +1,6 @@
 package com.jasonkuo.dailyrecorder.audio
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -78,5 +79,12 @@ class Mp4ChaptersTest {
         assertTrue("Missing text handler", asLatin1.contains("text"))
         assertTrue("Missing Chinese chapter title", asUtf8.contains("开场白"))
         assertTrue("Missing English chapter title", asUtf8.contains("Chapter 2 - Main"))
+
+        val parsed = Mp4Chapters.readChapters(file)
+        assertEquals(2, parsed.size)
+        assertEquals("开场白", parsed[0].title)
+        assertEquals(0L, parsed[0].startMs)
+        assertEquals("Chapter 2 - Main", parsed[1].title)
+        assertEquals(2000L, parsed[1].startMs)
     }
 }

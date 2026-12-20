@@ -154,6 +154,10 @@ class RecordingService : Service() {
     }
 
     private fun startRecording(useBluetooth: Boolean) {
+        if (!repo.hasEnoughStorage()) {
+            fail(getString(R.string.err_low_storage))
+            return
+        }
         _state.value = RecorderState(status = Status.PREPARING, usingBluetooth = useBluetooth)
         startJob = scope.launch {
             var deviceName: String? = null

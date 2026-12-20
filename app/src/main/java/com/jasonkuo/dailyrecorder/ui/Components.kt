@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,8 @@ import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
@@ -41,6 +44,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,8 +75,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jasonkuo.dailyrecorder.R
+import com.jasonkuo.dailyrecorder.audio.AudioChapter
 import com.jasonkuo.dailyrecorder.audio.AudioPlayer
+import com.jasonkuo.dailyrecorder.audio.Mp4Chapters
 import com.jasonkuo.dailyrecorder.data.Recording
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun rememberMessageSnackbar(vm: AppViewModel): SnackbarHostState {
@@ -95,6 +103,8 @@ fun RecordingRow(
     onLongClick: () -> Unit = {},
     onToggle: () -> Unit,
     onSeek: (Long) -> Unit,
+    onSeekBy: (Long) -> Unit = {},
+    onCycleSpeed: () -> Unit = {},
     onTrim: () -> Unit,
     onDetails: () -> Unit,
     onRename: () -> Unit,
@@ -105,6 +115,14 @@ fun RecordingRow(
     val isCurrent = !selectionMode && player.file == rec.file
     var menuOpen by remember { mutableStateOf(false) }
     var dragValue by remember { mutableStateOf<Float?>(null) }
+    var chapters by remember(rec.path) { mutableStateOf<List<AudioChapter>>(emptyList()) }
+    var chaptersExpanded by remember(rec.path) { mutableStateOf(false) }
+
+    LaunchedEffect(rec.path, isCurrent) {
+        if (isCurrent && rec.isM4a && chapters.isEmpty()) {
+            chapters = withContext(Dispatchers.IO) { Mp4Chapters.readChapters(rec.file) }
+        }
+    }
 
     Card(
         colors = when {
@@ -232,8 +250,114 @@ fun RecordingRow(
                     Spacer(Modifier.weight(1f))
                     Text(formatDuration(player.durationMs), style = MaterialTheme.typography.labelSmall)
                 }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlayerMiniChip(label = "-15s", onClick = { onSeekBy(-15_000L) })
+                    PlayerMiniChip(label = "+15s", onClick = { onSeekBy(15_000L) })
+                    val speedLabel = if (player.speed == 1.0f || player.speed == 2.0f) {
+                        "${player.speed.toInt()}.0×"
+                    } else {
+                        String.format(java.util.Locale.US, "%.1f×", player.speed)
+                    }
+                    PlayerMiniChip(
+                        label = speedLabel,
+                        highlighted = player.speed != 1.0f,
+                        onClick = onCycleSpeed,
+                    )
+                    if (chapters.isNotEmpty()) {
+                        Spacer(Modifier.weight(1f))
+                        Surface(
+                            onClick = { chaptersExpanded = !chaptersExpanded },
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    stringResource(R.string.row_chapters_btn, chapters.size),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                                Icon(
+                                    if (chaptersExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (chaptersExpanded && chapters.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                    ) {
+                        Column(Modifier.padding(vertical = 4.dp)) {
+                            chapters.forEachIndexed { idx, ch ->
+                                val nextStart = chapters.getOrNull(idx + 1)?.startMs ?: Long.MAX_VALUE
+                                val isActiveChapter = player.positionMs in ch.startMs until nextStart
+                                if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSeek(ch.startMs) }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        formatDuration(ch.startMs),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isActiveChapter) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        ch.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isActiveChapter) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun PlayerMiniChip(
+    label: String,
+    highlighted: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
     }
 }
 

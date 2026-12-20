@@ -109,6 +109,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         bt.startMonitoring()
+        cleanupStaleCache()
         checkForUpdates(silent = true)
         viewModelScope.launch {
             recorderState.map { it.status to it.file }.distinctUntilChanged().collect { refresh() }
@@ -630,6 +631,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     onDone()
                 }
                 .onFailure { toast(str(R.string.toast_concat_failed, it.message ?: "")) }
+        }
+    }
+
+    private fun cleanupStaleCache() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val cacheDir = getApplication<Application>().cacheDir
+                val now = System.currentTimeMillis()
+                cacheDir.listFiles()?.forEach { f ->
+                    if (!f.isFile) return@forEach
+                    val name = f.name
+                    val isTempAudio = name.startsWith("trim_dec_") ||
+                        name.startsWith("trim_out_") ||
+                        name.startsWith("concat_dec_") ||
+                        name.startsWith("concat_out_") ||
+                        name.endsWith(".part")
+                    val isStaleApk = name == "voxfolio_update.apk" && (now - f.lastModified()) > 24 * 60 * 60 * 1000L
+                    if (isTempAudio || isStaleApk) f.delete()
+                }
+            }
         }
     }
 

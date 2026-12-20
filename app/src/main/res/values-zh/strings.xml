@@ -91,6 +91,8 @@
     <string name="row_cd_play_pause">播放/暂停</string>
     <string name="row_cd_trim">剪裁</string>
     <string name="row_latest_merged_badge">最新合并</string>
+    <string name="row_chapters_btn">章节 (%1$d)</string>
+    <string name="err_low_storage">手机剩余存储空间不足（低于 50 MB），请清理空间后再录音。</string>
     <string name="menu_convert_to_m4a">转为 M4A</string>
     <string name="menu_file_details">文件详情</string>
     <string name="detail_title">文件详情</string>

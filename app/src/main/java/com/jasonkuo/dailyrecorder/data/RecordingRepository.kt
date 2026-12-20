@@ -8,6 +8,7 @@ import android.media.MediaFormat
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import androidx.core.content.ContextCompat
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.WavFile
@@ -58,6 +59,12 @@ class RecordingRepository(context: Context) {
     fun hasPublicStorageAccess(): Boolean = Companion.hasPublicStorageAccess(appContext)
 
     fun currentRoot(): File = (if (hasPublicStorageAccess()) publicRoot else privateRoot).apply { mkdirs() }
+
+    /** 检查目标存储目录是否有足够剩余空间（默认 50 MB）。 */
+    fun hasEnoughStorage(minBytes: Long = 50L * 1024 * 1024): Boolean = runCatching {
+        val dir = currentRoot()
+        StatFs(dir.absolutePath).availableBytes >= minBytes
+    }.getOrDefault(true)
 
     fun dayDir(day: LocalDate): File = File(currentRoot(), day.toString()).apply { mkdirs() }
 

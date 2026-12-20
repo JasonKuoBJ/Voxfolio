@@ -30,6 +30,62 @@ object Mp4Chapters {
         val headerSize: Int,
     )
 
+    fun readChapters(m4aFile: File): List<AudioChapter> {
+        if (!m4aFile.exists() || m4aFile.length() < 16) return emptyList()
+        return runCatching {
+            val topBoxes = readTopLevelBoxes(m4aFile)
+            val moovRef = topBoxes.firstOrNull { it.type == "moov" } ?: return emptyList()
+            val moovSize = moovRef.size.toInt()
+            if (moovSize <= moovRef.headerSize || moovSize > 16 * 1024 * 1024) return emptyList()
+            val moovBytes = ByteArray(moovSize)
+            RandomAccessFile(m4aFile, "r").use { raf ->
+                raf.seek(moovRef.offset)
+                raf.readFully(moovBytes)
+            }
+            val moovChildren = parseChildBoxes(moovBytes, moovRef.headerSize, moovBytes.size)
+            val udtaBox = moovChildren.firstOrNull { it.type == "udta" } ?: return emptyList()
+            val udtaStart = udtaBox.offset.toInt() + udtaBox.headerSize
+            val udtaEnd = (udtaBox.offset + udtaBox.size).toInt().coerceAtMost(moovBytes.size)
+            val udtaChildren = parseChildBoxes(moovBytes, udtaStart, udtaEnd)
+            val chplBox = udtaChildren.firstOrNull { it.type == "chpl" } ?: return emptyList()
+            parseChplBox(
+                moovBytes,
+                chplBox.offset.toInt() + chplBox.headerSize,
+                (chplBox.offset + chplBox.size).toInt().coerceAtMost(moovBytes.size),
+            )
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseChplBox(bytes: ByteArray, start: Int, end: Int): List<AudioChapter> {
+        if (end - start < 5) return emptyList()
+        val version = bytes[start].toInt() and 0xff
+        var pos = start + 4 // version(1) + flags(3)
+        if (version >= 1) pos += 4 // reserved(4)
+        if (pos >= end) return emptyList()
+        val count = bytes[pos].toInt() and 0xff
+        pos++
+        val raw = ArrayList<Pair<Long, String>>(count)
+        for (i in 0 until count) {
+            if (pos + 9 > end) break
+            val start100ns = readU64(bytes, pos)
+            pos += 8
+            val titleLen = bytes[pos].toInt() and 0xff
+            pos++
+            if (pos + titleLen > end) break
+            val title = String(bytes, pos, titleLen, Charsets.UTF_8)
+            pos += titleLen
+            raw += (start100ns / 10_000L).coerceAtLeast(0L) to title
+        }
+        return raw.mapIndexed { idx, (startMs, title) ->
+            val nextStart = raw.getOrNull(idx + 1)?.first ?: startMs
+            AudioChapter(
+                title = title,
+                startMs = startMs,
+                durationMs = (nextStart - startMs).coerceAtLeast(0L),
+            )
+        }
+    }
+
     fun writeChapters(m4aFile: File, chapters: List<AudioChapter>) {
         if (chapters.isEmpty() || !m4aFile.exists()) return
 

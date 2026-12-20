@@ -344,6 +344,15 @@ private fun RecordingsListScreen(
                             },
                             onToggle = { vm.player.toggle(rec.file) },
                             onSeek = { vm.player.seekTo(it) },
+                            onSeekBy = { vm.player.seekBy(it) },
+                            onCycleSpeed = {
+                                val next = when {
+                                    playerState.speed < 1.25f -> 1.5f
+                                    playerState.speed < 1.75f -> 2.0f
+                                    else -> 1.0f
+                                }
+                                vm.player.setSpeed(next)
+                            },
                             onTrim = { vm.player.stop(); onTrim(rec) },
                             onDetails = { detailTarget = rec },
                             onRename = { renameTarget = rec },

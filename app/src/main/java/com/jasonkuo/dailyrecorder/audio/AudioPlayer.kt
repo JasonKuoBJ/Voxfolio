@@ -28,6 +28,7 @@ class AudioPlayer(
         val isPlaying: Boolean = false,
         val positionMs: Long = 0,
         val durationMs: Long = 0,
+        val speed: Float = 1.0f,
     )
 
     private val appContext = context.applicationContext
@@ -43,6 +44,7 @@ class AudioPlayer(
     private var player: MediaPlayer? = null
     private var ticker: Job? = null
     private var stopAtMs: Long? = null
+    private var currentSpeed: Float = 1.0f
 
     fun toggle(file: File) {
         val s = _state.value
@@ -69,6 +71,9 @@ class AudioPlayer(
             mp.setOnCompletionListener { stop() }
             focus.request()
             mp.start()
+            if (currentSpeed != 1.0f) {
+                runCatching { mp.playbackParams = mp.playbackParams.setSpeed(currentSpeed) }
+            }
         } catch (e: Exception) {
             mp.release()
             onError(LocaleHelper.wrapContext(appContext).getString(R.string.toast_play_failed, e.message ?: file.name))
@@ -76,7 +81,7 @@ class AudioPlayer(
         }
         player = mp
         stopAtMs = endMs
-        _state.value = State(file, true, startMs, mp.duration.toLong())
+        _state.value = State(file, true, startMs, mp.duration.toLong(), currentSpeed)
         startTicker()
     }
 
@@ -91,14 +96,35 @@ class AudioPlayer(
         val mp = player ?: return
         focus.request()
         mp.start()
+        if (currentSpeed != 1.0f) {
+            runCatching { mp.playbackParams = mp.playbackParams.setSpeed(currentSpeed) }
+        }
         _state.update { it.copy(isPlaying = true) }
         startTicker()
     }
 
+    fun setSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.5f)
+        currentSpeed = clamped
+        player?.let { mp ->
+            if (mp.isPlaying) {
+                runCatching { mp.playbackParams = mp.playbackParams.setSpeed(clamped) }
+            }
+        }
+        _state.update { it.copy(speed = clamped) }
+    }
+
+    fun seekBy(deltaMs: Long) {
+        val s = _state.value
+        if (player == null || s.durationMs <= 0L) return
+        seekTo((s.positionMs + deltaMs).coerceIn(0L, s.durationMs))
+    }
+
     fun seekTo(ms: Long) {
         val mp = player ?: return
-        mp.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
-        _state.update { it.copy(positionMs = ms) }
+        val clamped = ms.coerceIn(0L, _state.value.durationMs.coerceAtLeast(0L))
+        mp.seekTo(clamped, MediaPlayer.SEEK_CLOSEST)
+        _state.update { it.copy(positionMs = clamped) }
     }
 
     fun stop() {
@@ -111,7 +137,7 @@ class AudioPlayer(
         }
         player = null
         stopAtMs = null
-        _state.value = State()
+        _state.value = State(speed = currentSpeed)
     }
 
     fun stopIf(file: File) {
