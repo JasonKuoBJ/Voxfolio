@@ -128,6 +128,7 @@ private fun hasPermission(context: Context, permission: String) =
 fun HomeScreen(
     vm: AppViewModel,
     onOpenDay: (LocalDate) -> Unit,
+    onOpenAll: () -> Unit,
 ) {
     val context = LocalContext.current
     val days by vm.days.collectAsStateWithLifecycle()
@@ -333,6 +334,12 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f),
                     )
                     if (days.isNotEmpty() && !daySelectionMode) {
+                        TextButton(
+                            onClick = onOpenAll,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(stringResource(R.string.home_all_recordings))
+                        }
                         TextButton(
                             onClick = {
                                 daySelectionMode = true

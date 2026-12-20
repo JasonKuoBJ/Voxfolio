@@ -65,11 +65,57 @@ fun DayScreen(
     onTrim: (Recording) -> Unit,
     onConcat: () -> Unit,
 ) {
-    val context = LocalContext.current
     val days by vm.days.collectAsStateWithLifecycle()
+    val recordings = days.firstOrNull { it.day == day }?.recordings.orEmpty()
+    RecordingsListScreen(
+        vm = vm,
+        title = formatDayCompact(day),
+        recordings = recordings,
+        emptyText = stringResource(R.string.day_empty),
+        showDateInRow = false,
+        onBack = onBack,
+        onTrim = onTrim,
+        onConcat = onConcat,
+    )
+}
+
+@Composable
+fun AllRecordingsScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+    onTrim: (Recording) -> Unit,
+    onConcat: () -> Unit,
+) {
+    val days by vm.days.collectAsStateWithLifecycle()
+    val recordings = remember(days) {
+        days.flatMap { it.recordings }.sortedByDescending { it.modifiedAt }
+    }
+    RecordingsListScreen(
+        vm = vm,
+        title = stringResource(R.string.all_recordings_title),
+        recordings = recordings,
+        emptyText = stringResource(R.string.all_recordings_empty),
+        showDateInRow = true,
+        onBack = onBack,
+        onTrim = onTrim,
+        onConcat = onConcat,
+    )
+}
+
+@Composable
+private fun RecordingsListScreen(
+    vm: AppViewModel,
+    title: String,
+    recordings: List<Recording>,
+    emptyText: String,
+    showDateInRow: Boolean,
+    onBack: () -> Unit,
+    onTrim: (Recording) -> Unit,
+    onConcat: () -> Unit,
+) {
+    val context = LocalContext.current
     val playerState by vm.player.state.collectAsStateWithLifecycle()
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
-    val recordings = days.firstOrNull { it.day == day }?.recordings.orEmpty()
     val snackbar = rememberMessageSnackbar(vm)
 
     var detailTarget by remember { mutableStateOf<Recording?>(null) }
@@ -133,7 +179,7 @@ fun DayScreen(
                     title = {
                         Column {
                             Text(
-                                formatDayCompact(day),
+                                title,
                                 style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -209,7 +255,7 @@ fun DayScreen(
     ) { padding ->
         if (recordings.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.day_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(contentPadding = padding) {
@@ -217,6 +263,7 @@ fun DayScreen(
                     RecordingRow(
                         rec = rec,
                         player = playerState,
+                        showDate = showDateInRow,
                         isLastMerged = rec.path == lastMergedPath,
                         selectionMode = selectionMode,
                         selected = rec.path in selectedPaths,

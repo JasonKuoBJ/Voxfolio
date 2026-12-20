@@ -87,6 +87,7 @@ fun rememberMessageSnackbar(vm: AppViewModel): SnackbarHostState {
 fun RecordingRow(
     rec: Recording,
     player: AudioPlayer.State,
+    showDate: Boolean = false,
     isLastMerged: Boolean = false,
     selectionMode: Boolean = false,
     selected: Boolean = false,
@@ -168,8 +169,9 @@ fun RecordingRow(
                             }
                         }
                     }
+                    val timeLabel = if (showDate) "${rec.day} ${formatClock(rec.modifiedAt)}" else formatClock(rec.modifiedAt)
                     Text(
-                        "${formatClock(rec.modifiedAt)} · ${formatDuration(rec.durationMs)} · ${formatSize(rec.sizeBytes)} · ${rec.formatLabel}",
+                        "$timeLabel · ${formatDuration(rec.durationMs)} · ${formatSize(rec.sizeBytes)} · ${rec.formatLabel}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

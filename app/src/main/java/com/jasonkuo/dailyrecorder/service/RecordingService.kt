@@ -11,6 +11,9 @@ import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -385,26 +388,36 @@ class RecordingService : Service() {
         val isRecording = s.status == Status.RECORDING
         val isPaused = s.status == Status.PAUSED
 
+        val customView = RemoteViews(packageName, R.layout.notification_recording).apply {
+            setTextViewText(R.id.notif_status, text)
+            when {
+                isRecording -> {
+                    setViewVisibility(R.id.notif_timer, View.VISIBLE)
+                    setChronometer(R.id.notif_timer, SystemClock.elapsedRealtime() - s.elapsedMs, null, true)
+                }
+                isPaused -> {
+                    setViewVisibility(R.id.notif_timer, View.VISIBLE)
+                    setChronometer(R.id.notif_timer, SystemClock.elapsedRealtime() - s.elapsedMs, formatDuration(s.elapsedMs), false)
+                }
+                else -> {
+                    setViewVisibility(R.id.notif_timer, View.GONE)
+                }
+            }
+        }
+
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(customView)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-
-        if (isRecording) {
-            // 通知栏实时显示录制时长（由系统 Chronometer 自动走表，不闪烁）
-            builder.setShowWhen(true)
-                .setUsesChronometer(true)
-                .setWhen(System.currentTimeMillis() - s.elapsedMs)
-        } else {
-            builder.setShowWhen(false)
-                .setUsesChronometer(false)
-        }
 
         when (s.status) {
             Status.RECORDING -> builder.addAction(0, getString(R.string.notif_action_pause), action(ACTION_PAUSE, 1))

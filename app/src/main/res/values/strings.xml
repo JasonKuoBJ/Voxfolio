@@ -43,6 +43,9 @@
     <string name="home_storage_banner_desc">Grant All Files Access to save directly to Recordings/每日录音 so files stay visible in File Manager and survive uninstall.</string>
     <string name="home_storage_banner_btn">Enable</string>
     <string name="home_browse_by_day">By Day</string>
+    <string name="home_all_recordings">All</string>
+    <string name="all_recordings_title">All Recordings</string>
+    <string name="all_recordings_empty">No recordings yet</string>
     <string name="home_empty_hint">No recordings yet. Tap the red button above to start recording.</string>
     <string name="home_day_summary">%1$d recordings · Total %2$s</string>
     <string name="home_latest_merged">Latest merged: %1$s</string>

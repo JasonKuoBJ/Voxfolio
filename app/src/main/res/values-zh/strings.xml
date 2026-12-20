@@ -43,6 +43,9 @@
     <string name="home_storage_banner_desc">开启「所有文件访问」权限后，录音将保存到 Recordings/每日录音，方便文件管理器查看且卸载不丢失。</string>
     <string name="home_storage_banner_btn">去开启</string>
     <string name="home_browse_by_day">按天浏览</string>
+    <string name="home_all_recordings">全部录音</string>
+    <string name="all_recordings_title">全部录音</string>
+    <string name="all_recordings_empty">还没有录音</string>
     <string name="home_empty_hint">还没有录音，点击上方红色按钮开始录制</string>
     <string name="home_day_summary">%1$d 条录音 · 共 %2$s</string>
     <string name="home_latest_merged">最新合并：%1$s</string>

@@ -28,6 +28,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
+import com.jasonkuo.dailyrecorder.ui.AllRecordingsScreen
 import com.jasonkuo.dailyrecorder.ui.AppViewModel
 import com.jasonkuo.dailyrecorder.ui.ConcatScreen
 import com.jasonkuo.dailyrecorder.ui.DayScreen
@@ -61,6 +62,15 @@ private fun AppRoot() {
             HomeScreen(
                 vm = vm,
                 onOpenDay = { day -> nav.navigate("day/$day") },
+                onOpenAll = { nav.navigate("all") },
+            )
+        }
+        composable("all") {
+            AllRecordingsScreen(
+                vm = vm,
+                onBack = { nav.popBackStack() },
+                onTrim = { rec -> nav.navigate("trim?path=${Uri.encode(rec.path)}") },
+                onConcat = { nav.navigate("concat") },
             )
         }
         composable(
