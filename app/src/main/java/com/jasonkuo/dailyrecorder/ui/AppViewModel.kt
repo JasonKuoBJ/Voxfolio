@@ -412,48 +412,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val result = withContext(Dispatchers.IO) {
                 val temps = mutableListOf<File>()
                 runCatching {
-                    val cacheDir = getApplication<Application>().cacheDir
-                    val wavSrc = if (srcIsM4a) {
-                        _busy.value = str(R.string.busy_decoding)
-                        File.createTempFile("trim_dec_", ".wav", cacheDir).also {
-                            temps += it
-                            AacCodec.decodeToWav(src, it)
-                        }
-                    } else src
-
-                    _busy.value = str(R.string.busy_trimming)
-                    when {
-                        overwrite && targetFormat == SaveFormat.WAV -> {
-                            val tmp = File(src.parentFile, src.name + ".tmp").also { temps += it }
-                            WavFile.trim(wavSrc, tmp, startMs, endMs)
-                            if (!tmp.renameTo(src)) throw IOException("Failed to overwrite file")
-                            src
-                        }
-                        overwrite && targetFormat == SaveFormat.M4A -> {
-                            val trimmedWav = File.createTempFile("trim_out_", ".wav", cacheDir).also { temps += it }
-                            WavFile.trim(wavSrc, trimmedWav, startMs, endMs)
-                            _busy.value = str(R.string.busy_encoding_m4a)
+                    // M4A → M4A 直接走无损高速包拷贝，无需解码/重编码，长音频秒剪
+                    if (srcIsM4a && targetFormat == SaveFormat.M4A) {
+                        _busy.value = str(R.string.busy_trimming)
+                        if (overwrite) {
                             val tmpM4a = File(src.parentFile, src.name + ".tmp").also { temps += it }
-                            AacCodec.wavToM4a(trimmedWav, tmpM4a, bitrate = targetBitrateFor(trimmedWav)) { p ->
-                                _busy.value = str(R.string.busy_encoding_m4a_pct, (p * 100).toInt())
-                            }
+                            AacCodec.trimM4aFast(src, tmpM4a, startMs, endMs)
                             if (!tmpM4a.renameTo(src)) throw IOException("Failed to overwrite file")
                             src
-                        }
-                        targetFormat == SaveFormat.WAV -> {
-                            val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + trimSuffix, "wav")
-                            WavFile.trim(wavSrc, dst, startMs, endMs)
-                            dst
-                        }
-                        else -> {
-                            val trimmedWav = File.createTempFile("trim_out_", ".wav", cacheDir).also { temps += it }
-                            WavFile.trim(wavSrc, trimmedWav, startMs, endMs)
-                            _busy.value = str(R.string.busy_encoding_m4a)
+                        } else {
                             val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + trimSuffix, "m4a")
-                            AacCodec.wavToM4a(trimmedWav, dst, bitrate = targetBitrateFor(trimmedWav)) { p ->
-                                _busy.value = str(R.string.busy_encoding_m4a_pct, (p * 100).toInt())
-                            }
+                            AacCodec.trimM4aFast(src, dst, startMs, endMs)
                             dst
+                        }
+                    } else {
+                        val cacheDir = getApplication<Application>().cacheDir
+                        val wavSrc = if (srcIsM4a) {
+                            _busy.value = str(R.string.busy_decoding)
+                            File.createTempFile("trim_dec_", ".wav", cacheDir).also {
+                                temps += it
+                                AacCodec.decodeToWav(src, it)
+                            }
+                        } else src
+
+                        _busy.value = str(R.string.busy_trimming)
+                        when {
+                            overwrite && targetFormat == SaveFormat.WAV -> {
+                                val tmp = File(src.parentFile, src.name + ".tmp").also { temps += it }
+                                WavFile.trim(wavSrc, tmp, startMs, endMs)
+                                if (!tmp.renameTo(src)) throw IOException("Failed to overwrite file")
+                                src
+                            }
+                            overwrite && targetFormat == SaveFormat.M4A -> {
+                                val trimmedWav = File.createTempFile("trim_out_", ".wav", cacheDir).also { temps += it }
+                                WavFile.trim(wavSrc, trimmedWav, startMs, endMs)
+                                _busy.value = str(R.string.busy_encoding_m4a)
+                                val tmpM4a = File(src.parentFile, src.name + ".tmp").also { temps += it }
+                                AacCodec.wavToM4a(trimmedWav, tmpM4a, bitrate = targetBitrateFor(trimmedWav)) { p ->
+                                    _busy.value = str(R.string.busy_encoding_m4a_pct, (p * 100).toInt())
+                                }
+                                if (!tmpM4a.renameTo(src)) throw IOException("Failed to overwrite file")
+                                src
+                            }
+                            targetFormat == SaveFormat.WAV -> {
+                                val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + trimSuffix, "wav")
+                                WavFile.trim(wavSrc, dst, startMs, endMs)
+                                dst
+                            }
+                            else -> {
+                                val trimmedWav = File.createTempFile("trim_out_", ".wav", cacheDir).also { temps += it }
+                                WavFile.trim(wavSrc, trimmedWav, startMs, endMs)
+                                _busy.value = str(R.string.busy_encoding_m4a)
+                                val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + trimSuffix, "m4a")
+                                AacCodec.wavToM4a(trimmedWav, dst, bitrate = targetBitrateFor(trimmedWav)) { p ->
+                                    _busy.value = str(R.string.busy_encoding_m4a_pct, (p * 100).toInt())
+                                }
+                                dst
+                            }
                         }
                     }
                 }.also {

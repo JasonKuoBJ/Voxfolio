@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.os.Build
-import android.os.Bundle
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -356,7 +355,7 @@ class RecordingService : Service() {
     private fun currentText(): String {
         val s = _state.value
         return when (s.status) {
-            Status.PAUSED -> getString(R.string.notif_paused, s.deviceName ?: "")
+            Status.PAUSED -> "${getString(R.string.notif_paused, s.deviceName ?: "")} · ${formatDuration(s.elapsedMs)}"
             Status.RECORDING -> getString(R.string.notif_recording, s.deviceName ?: "")
             Status.SAVING -> getString(R.string.notif_saving_m4a)
             else -> getString(R.string.notif_preparing)
@@ -386,29 +385,19 @@ class RecordingService : Service() {
         val isRecording = s.status == Status.RECORDING
         val isPaused = s.status == Status.PAUSED
 
-        val extras = Bundle().apply {
-            // Android 16+ 原生 Live Updates 标识（非侵入、不触发国产 ROM 重复刷新）
-            putBoolean("android.requestPromotedOngoing", true)
-        }
-
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
-            .setSubText(if (isPaused) formatDuration(s.elapsedMs) else null)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setColor(0xFFE53935.toInt())
-            .setColorized(true)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addExtras(extras)
 
         if (isRecording) {
-            // 交给系统 Chronometer 原生实时计时，无需每秒 notify()，彻底避免状态栏图标闪烁
+            // 通知栏实时显示录制时长（由系统 Chronometer 自动走表，不闪烁）
             builder.setShowWhen(true)
                 .setUsesChronometer(true)
                 .setWhen(System.currentTimeMillis() - s.elapsedMs)

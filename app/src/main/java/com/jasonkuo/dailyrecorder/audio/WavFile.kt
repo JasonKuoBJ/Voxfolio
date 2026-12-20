@@ -189,7 +189,7 @@ object WavFile {
         onProgress(1f)
     }
 
-    /** 提取用于绘制波形的峰值（0..1）。 */
+    /** 提取用于绘制波形的峰值（0..1）。长音频自动采用分段跳采，百兆 WAV 也能瞬间完成。 */
     fun peaks(file: File, buckets: Int): FloatArray {
         val info = readInfo(file) ?: return FloatArray(0)
         if (!info.isPcm16 || buckets <= 0) return FloatArray(0)
@@ -198,24 +198,46 @@ object WavFile {
         val totalFrames = info.dataSize / ba
         if (totalFrames <= 0) return result
         val perBucket = totalFrames.toDouble() / buckets
-        val buf = ByteArray(ba * 8192)
-        var frame = 0L
+
         RandomAccessFile(file, "r").use { raf ->
-            raf.seek(info.dataOffset)
-            var remaining = info.dataSize
-            while (remaining > 0) {
-                val want = (min(buf.size.toLong(), remaining).toInt() / ba) * ba
-                if (want <= 0) break
-                val n = raf.read(buf, 0, want)
-                if (n <= 0) break
-                remaining -= n
-                var p = 0
-                while (p + ba <= n) {
-                    val v = abs(sampleAt(buf, p)) / 32768f
-                    val b = min(buckets - 1, (frame / perBucket).toInt())
-                    if (v > result[b]) result[b] = v
-                    frame++
-                    p += ba
+            if (perBucket > 128.0) {
+                // 长音频快速跳采：每个桶读取最多 64 帧样本，避免扫描数百 MB 全文
+                val sampleFrames = 64
+                val buf = ByteArray(ba * sampleFrames)
+                for (b in 0 until buckets) {
+                    val startFrame = (b * perBucket).toLong().coerceIn(0, totalFrames - 1)
+                    val wantFrames = min(sampleFrames.toLong(), totalFrames - startFrame).toInt()
+                    val wantBytes = wantFrames * ba
+                    raf.seek(info.dataOffset + startFrame * ba)
+                    val n = raf.read(buf, 0, wantBytes)
+                    var peak = 0f
+                    var p = 0
+                    while (p + ba <= n) {
+                        val v = abs(sampleAt(buf, p)) / 32768f
+                        if (v > peak) peak = v
+                        p += ba
+                    }
+                    result[b] = peak
+                }
+            } else {
+                raf.seek(info.dataOffset)
+                val buf = ByteArray(ba * 8192)
+                var remaining = info.dataSize
+                var frame = 0L
+                while (remaining > 0) {
+                    val want = (min(buf.size.toLong(), remaining).toInt() / ba) * ba
+                    if (want <= 0) break
+                    val n = raf.read(buf, 0, want)
+                    if (n <= 0) break
+                    remaining -= n
+                    var p = 0
+                    while (p + ba <= n) {
+                        val v = abs(sampleAt(buf, p)) / 32768f
+                        val b = min(buckets - 1, (frame / perBucket).toInt())
+                        if (v > result[b]) result[b] = v
+                        frame++
+                        p += ba
+                    }
                 }
             }
         }

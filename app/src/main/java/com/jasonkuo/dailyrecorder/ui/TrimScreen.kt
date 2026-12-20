@@ -72,7 +72,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.WavFile
-import com.jasonkuo.dailyrecorder.audio.WavInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -89,8 +88,9 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
     val snackbar = rememberMessageSnackbar(vm)
     val playerState by vm.player.state.collectAsStateWithLifecycle()
 
-    var loading by remember { mutableStateOf(true) }
-    var info by remember { mutableStateOf<WavInfo?>(null) }
+    var loadingMeta by remember { mutableStateOf(true) }
+    var duration by remember { mutableStateOf(0L) }
+    var loadingPeaks by remember { mutableStateOf(true) }
     var peaks by remember { mutableStateOf(FloatArray(0)) }
     var range by remember { mutableStateOf(0f..1f) }
     var activeHandle by remember { mutableStateOf<TrimHandle?>(null) }
@@ -99,32 +99,29 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
     var confirmOverwrite by remember { mutableStateOf(false) }
 
     LaunchedEffect(file) {
-        val (i, p) = withContext(Dispatchers.IO) {
-            if (file.extension.equals("wav", ignoreCase = true)) {
-                val wavInfo = WavFile.readInfo(file)
-                val buckets = ((wavInfo?.durationMs ?: 0L) / 40L).coerceIn(400L, 4000L).toInt()
-                wavInfo to WavFile.peaks(file, buckets)
-            } else {
-                val tmp = File.createTempFile("preview_", ".wav", context.cacheDir)
-                try {
-                    AacCodec.decodeToWav(file, tmp)
-                    val wavInfo = WavFile.readInfo(tmp)
-                    val buckets = ((wavInfo?.durationMs ?: 0L) / 40L).coerceIn(400L, 4000L).toInt()
-                    wavInfo to WavFile.peaks(tmp, buckets)
-                } catch (_: Exception) {
-                    null to FloatArray(0)
-                } finally {
-                    tmp.delete()
-                }
-            }
+        val isWav = file.extension.equals("wav", ignoreCase = true)
+        // 第一步：毫秒级读取时长，立刻展示剪裁界面
+        val dur = withContext(Dispatchers.IO) {
+            if (isWav) WavFile.readInfo(file)?.takeIf { it.isPcm16 }?.durationMs ?: 0L
+            else AacCodec.readDurationMs(file)
         }
-        info = i
+        duration = dur
+        loadingMeta = false
+        if (dur <= 0L) {
+            loadingPeaks = false
+            return@LaunchedEffect
+        }
+        // 第二步：零磁盘写入高速提取波形峰值
+        val buckets = (dur / 50L).coerceIn(400L, 2400L).toInt()
+        val p = withContext(Dispatchers.IO) {
+            if (isWav) WavFile.peaks(file, buckets)
+            else AacCodec.extractPeaks(file, buckets)
+        }
         peaks = p
-        loading = false
+        loadingPeaks = false
     }
     DisposableEffect(Unit) { onDispose { vm.player.stop() } }
 
-    val duration = info?.durationMs ?: 0L
     val startMs = (range.start * duration).toLong()
     val endMs = (range.endInclusive * duration).toLong()
     val previewing = playerState.file == file && playerState.isPlaying
@@ -189,13 +186,13 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        if (loading) {
+        if (loadingMeta) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
             return@Scaffold
         }
-        if (info?.isPcm16 != true) {
+        if (duration <= 0L) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.trim_unreadable))
             }
@@ -282,6 +279,12 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth().height(176.dp),
                 )
+                if (loadingPeaks) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center).size(28.dp),
+                        strokeWidth = 2.5.dp,
+                    )
+                }
                 activeHandle?.let { handle ->
                     val label = if (handle == TrimHandle.START) {
                         "${stringResource(R.string.trim_start)} ${formatPrecise(startMs)}"
