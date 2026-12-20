@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +75,9 @@ import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -347,8 +352,8 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     active = activeHandle == TrimHandle.START,
                     onSelect = { focusOnHandle(TrimHandle.START) },
                     onNudgeMinus1s = { nudgeStart(-1000) },
-                    onNudgeMinus = { nudgeStart(-100) },
-                    onNudgePlus = { nudgeStart(100) },
+                    onNudgeMinusSmall = { nudgeStart(-300) },
+                    onNudgePlusSmall = { nudgeStart(300) },
                     onNudgePlus1s = { nudgeStart(1000) },
                     modifier = Modifier.weight(1f),
                 )
@@ -358,8 +363,8 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     active = activeHandle == TrimHandle.END,
                     onSelect = { focusOnHandle(TrimHandle.END) },
                     onNudgeMinus1s = { nudgeEnd(-1000) },
-                    onNudgeMinus = { nudgeEnd(-100) },
-                    onNudgePlus = { nudgeEnd(100) },
+                    onNudgeMinusSmall = { nudgeEnd(-300) },
+                    onNudgePlusSmall = { nudgeEnd(300) },
                     onNudgePlus1s = { nudgeEnd(1000) },
                     modifier = Modifier.weight(1f),
                 )
@@ -413,8 +418,8 @@ private fun HandleCard(
     active: Boolean,
     onSelect: () -> Unit,
     onNudgeMinus1s: () -> Unit,
-    onNudgeMinus: () -> Unit,
-    onNudgePlus: () -> Unit,
+    onNudgeMinusSmall: () -> Unit,
+    onNudgePlusSmall: () -> Unit,
     onNudgePlus1s: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -458,8 +463,8 @@ private fun HandleCard(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                NudgeChip("-0.1s", onClick = onNudgeMinus, modifier = Modifier.weight(1f))
-                NudgeChip("+0.1s", onClick = onNudgePlus, modifier = Modifier.weight(1f))
+                NudgeChip("-0.3s", onClick = onNudgeMinusSmall, modifier = Modifier.weight(1f))
+                NudgeChip("+0.3s", onClick = onNudgePlusSmall, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.height(4.dp))
             Row(
@@ -473,20 +478,48 @@ private fun HandleCard(
     }
 }
 
+/** 支持点按单次触发，以及长按 1 秒后每 0.5 秒连续触发的微调按钮。 */
 @Composable
 private fun NudgeChip(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
+    val currentOnClick by rememberUpdatedState(onClick)
+    var pressed by remember { mutableStateOf(false) }
+
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.clickable(onClick = onClick),
+        color = if (pressed) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        border = BorderStroke(
+            1.dp,
+            if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                pressed = true
+                currentOnClick()
+                val repeatJob = scope.launch {
+                    delay(1000L)
+                    while (isActive) {
+                        currentOnClick()
+                        delay(500L)
+                    }
+                }
+                try {
+                    waitForUpOrCancellation()
+                } finally {
+                    repeatJob.cancel()
+                    pressed = false
+                }
+            }
+        },
     ) {
         Box(
-            Modifier.padding(vertical = 5.dp),
+            Modifier.padding(vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
