@@ -19,6 +19,8 @@ import com.jasonkuo.dailyrecorder.data.AppSettings
 import com.jasonkuo.dailyrecorder.data.AppThemeMode
 import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
+import com.jasonkuo.dailyrecorder.data.DownloadHandle
+import com.jasonkuo.dailyrecorder.data.DownloadProgress
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.data.MicSource
 import com.jasonkuo.dailyrecorder.data.Recording
@@ -28,6 +30,7 @@ import com.jasonkuo.dailyrecorder.data.SaveFormat
 import com.jasonkuo.dailyrecorder.data.UpdateChecker
 import com.jasonkuo.dailyrecorder.service.RecordingService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -69,6 +72,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _checkingUpdate = MutableStateFlow(false)
     val checkingUpdate: StateFlow<Boolean> = _checkingUpdate.asStateFlow()
+
+    data class UpdateDownloadState(
+        val release: ReleaseInfo,
+        val progress: DownloadProgress,
+    )
+
+    private val _updateDownload = MutableStateFlow<UpdateDownloadState?>(null)
+    val updateDownload: StateFlow<UpdateDownloadState?> = _updateDownload.asStateFlow()
+
+    private var updateDownloadJob: Job? = null
+    private var updateDownloadHandle: DownloadHandle? = null
 
     val currentVersion: String = UpdateChecker.currentVersion(app)
 
@@ -163,16 +177,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun downloadAndInstallUpdate(context: Context, release: ReleaseInfo) {
         val url = release.apkUrl ?: return
-        viewModelScope.launch {
-            _busy.value = str(R.string.update_downloading, 0)
+        if (updateDownloadJob?.isActive == true) return
+        val handle = DownloadHandle()
+        updateDownloadHandle = handle
+        _updateDownload.value = UpdateDownloadState(
+            release = release,
+            progress = DownloadProgress(
+                routeIndex = 1,
+                routeCount = 1,
+                isMirror = false,
+                downloadedBytes = 0L,
+                totalBytes = release.apkSize,
+            ),
+        )
+        updateDownloadJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    UpdateChecker.downloadApk(context, url) { p ->
-                        _busy.value = str(R.string.update_downloading, (p * 100).toInt())
+                    UpdateChecker.downloadApk(
+                        context = context,
+                        apkUrl = url,
+                        expectedSize = release.apkSize,
+                        handle = handle,
+                    ) { p ->
+                        if (!handle.isCancelled) {
+                            _updateDownload.value = UpdateDownloadState(release, p)
+                        }
                     }
                 }
             }
-            _busy.value = null
+            _updateDownload.value = null
+            updateDownloadHandle = null
+            updateDownloadJob = null
+            if (handle.isCancelled) return@launch
             result
                 .onSuccess { apk ->
                     _availableUpdate.value = null
@@ -181,6 +217,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 .onFailure { toast(str(R.string.update_download_failed, it.message ?: "")) }
         }
+    }
+
+    fun cancelUpdateDownload(silent: Boolean = false) {
+        updateDownloadHandle?.cancel()
+        updateDownloadHandle = null
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        _updateDownload.value = null
+        if (!silent) toast(str(R.string.update_download_cancelled))
     }
 
     fun setFixedIntro(path: String?) = settings.setFixedIntro(path)
@@ -589,6 +634,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        updateDownloadHandle?.cancel()
         bt.stopMonitoring()
         player.stop()
         super.onCleared()

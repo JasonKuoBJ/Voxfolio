@@ -145,6 +145,7 @@ fun HomeScreen(
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
     val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
     val checkingUpdate by vm.checkingUpdate.collectAsStateWithLifecycle()
+    val updateDownload by vm.updateDownload.collectAsStateWithLifecycle()
     val snackbar = rememberMessageSnackbar(vm)
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -458,15 +459,28 @@ fun HomeScreen(
         )
     }
 
-    availableUpdate?.let { release ->
-        UpdateAvailableDialog(
-            release = release,
-            onDownload = { vm.downloadAndInstallUpdate(context, release) },
-            onOpenGithub = {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl)))
+    val activeDownload = updateDownload
+    if (activeDownload != null) {
+        UpdateDownloadDialog(
+            state = activeDownload,
+            onOpenBrowser = {
+                vm.cancelUpdateDownload(silent = true)
+                val targetUrl = activeDownload.release.apkUrl ?: activeDownload.release.htmlUrl
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
             },
-            onDismiss = vm::dismissUpdate,
+            onCancel = { vm.cancelUpdateDownload() },
         )
+    } else {
+        availableUpdate?.let { release ->
+            UpdateAvailableDialog(
+                release = release,
+                onDownload = { vm.downloadAndInstallUpdate(context, release) },
+                onOpenGithub = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl)))
+                },
+                onDismiss = vm::dismissUpdate,
+            )
+        }
     }
 
     if (showNoBtDialog) {
@@ -826,6 +840,62 @@ private fun UpdateAvailableDialog(
                     TextButton(onClick = onOpenGithub) { Text(stringResource(R.string.update_open_github)) }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun UpdateDownloadDialog(
+    state: AppViewModel.UpdateDownloadState,
+    onOpenBrowser: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val p = state.progress
+    val routeLabel = stringResource(
+        if (p.isMirror) R.string.update_route_mirror else R.string.update_route_direct,
+        p.routeIndex,
+        p.routeCount,
+    )
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.update_downloading_title, state.release.tagName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    routeLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (p.downloadedBytes > 0L && p.fraction >= 0f) {
+                    LinearProgressIndicator(
+                        progress = { p.fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "${formatSize(p.downloadedBytes)} / ${formatSize(p.totalBytes)} (${(p.fraction * 100).toInt()}%)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text(
+                        if (p.downloadedBytes > 0L) formatSize(p.downloadedBytes)
+                        else stringResource(R.string.update_connecting),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onOpenBrowser) {
+                Text(stringResource(R.string.update_open_browser))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )

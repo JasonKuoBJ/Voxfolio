@@ -242,5 +242,11 @@
     <string name="update_latest">Already up to date (v%1$s)</string>
     <string name="update_check_failed">Update check failed: %1$s</string>
     <string name="update_downloading">Downloading update… %1$d%%</string>
-    <string name="update_download_failed">Update failed: %1$s</string>
+    <string name="update_downloading_title">Downloading Update (%1$s)</string>
+    <string name="update_route_direct">GitHub Direct (%1$d/%2$d)</string>
+    <string name="update_route_mirror">Mirror Route (%1$d/%2$d)</string>
+    <string name="update_connecting">Connecting…</string>
+    <string name="update_open_browser">Open in Browser</string>
+    <string name="update_download_cancelled">Download cancelled</string>
+    <string name="update_download_failed">Download failed (network timeout or blocked). Retry or open in browser: %1$s</string>
 </resources>
