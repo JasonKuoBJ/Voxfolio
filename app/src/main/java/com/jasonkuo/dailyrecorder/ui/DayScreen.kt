@@ -2,6 +2,7 @@
 
 package com.jasonkuo.dailyrecorder.ui
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,14 +143,16 @@ private fun RecordingsListScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var formatFilter by remember { mutableStateOf(FormatFilter.ALL) }
+    val hasAnyWav = remember(recordings) { recordings.any { !it.isM4a } }
 
-    val displayedRecordings = remember(recordings, searchQuery, formatFilter, enableSearchAndFilter) {
+    val displayedRecordings = remember(recordings, searchQuery, formatFilter, enableSearchAndFilter, hasAnyWav) {
         if (!enableSearchAndFilter) {
             recordings
         } else {
             val q = searchQuery.trim()
+            val effectiveFilter = if (hasAnyWav) formatFilter else FormatFilter.ALL
             recordings.filter { rec ->
-                val matchesFormat = when (formatFilter) {
+                val matchesFormat = when (effectiveFilter) {
                     FormatFilter.ALL -> true
                     FormatFilter.M4A -> rec.isM4a
                     FormatFilter.WAV -> !rec.isM4a
@@ -184,11 +189,20 @@ private fun RecordingsListScreen(
         onDispose { vm.player.stop() }
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val topBarHeight = if (isLandscape) 46.dp else TopAppBarDefaults.TopAppBarExpandedHeight
+
     Scaffold(
         topBar = {
             if (selectionMode) {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.day_selected_count, selectedRecs.size)) },
+                    expandedHeight = topBarHeight,
+                    title = {
+                        Text(
+                            stringResource(R.string.day_selected_count, selectedRecs.size),
+                            style = if (isLandscape) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = ::exitSelection) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.home_exit_manage))
@@ -212,21 +226,44 @@ private fun RecordingsListScreen(
                 )
             } else {
                 TopAppBar(
+                    expandedHeight = topBarHeight,
                     title = {
-                        Column {
-                            Text(
-                                title,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                stringResource(R.string.home_day_summary, recordings.size, formatDuration(recordings.sumOf { it.durationMs })),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        val summary = stringResource(R.string.home_day_summary, recordings.size, formatDuration(recordings.sumOf { it.durationMs }))
+                        if (isLandscape) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "·  $summary",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            Column {
+                                Text(
+                                    title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    summary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     },
                     navigationIcon = {
@@ -317,12 +354,14 @@ private fun RecordingsListScreen(
                                 },
                                 modifier = Modifier.weight(1f),
                             )
-                            FormatFilter.entries.forEach { f ->
-                                FilterChip(
-                                    selected = formatFilter == f,
-                                    onClick = { formatFilter = f },
-                                    label = { Text(stringResource(f.labelRes)) },
-                                )
+                            if (hasAnyWav) {
+                                FormatFilter.entries.forEach { f ->
+                                    FilterChip(
+                                        selected = formatFilter == f,
+                                        onClick = { formatFilter = f },
+                                        label = { Text(stringResource(f.labelRes)) },
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -343,18 +382,20 @@ private fun RecordingsListScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 6.dp),
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FormatFilter.entries.forEach { f ->
-                                FilterChip(
-                                    selected = formatFilter == f,
-                                    onClick = { formatFilter = f },
-                                    label = { Text(stringResource(f.labelRes)) },
-                                )
+                        if (hasAnyWav) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FormatFilter.entries.forEach { f ->
+                                    FilterChip(
+                                        selected = formatFilter == f,
+                                        onClick = { formatFilter = f },
+                                        label = { Text(stringResource(f.labelRes)) },
+                                    )
+                                }
                             }
                         }
                     }

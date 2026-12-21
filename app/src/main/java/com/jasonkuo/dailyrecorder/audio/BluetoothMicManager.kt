@@ -18,16 +18,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
-data class BtMicState(
-    val available: Boolean = false,
-    val deviceName: String? = null,
+data class BtMicDevice(
+    val id: Int,
+    val name: String,
+    val address: String,
 ) {
-    val isDji: Boolean get() = deviceName?.contains("DJI", ignoreCase = true) == true
+    /** 跨重连稳定标识，优先使用蓝牙 MAC 地址，否则使用设备名称。 */
+    val key: String get() = address.takeIf { it.isNotBlank() } ?: name
+}
+
+data class BtMicState(
+    val devices: List<BtMicDevice> = emptyList(),
+    val preferredKey: String? = null,
+) {
+    val selectedDevice: BtMicDevice?
+        get() = devices.firstOrNull { it.key == preferredKey } ?: devices.firstOrNull()
+    val available: Boolean get() = devices.isNotEmpty()
+    val deviceName: String? get() = selectedDevice?.name
 }
 
 /**
- * 负责检测蓝牙麦克风（例如 DJI Mic 2 通过蓝牙直连手机时以 HFP 耳麦形式出现），
- * 并把系统录音通路切换到蓝牙 SCO。
+ * 负责检测已连接的蓝牙麦克风（支持同时连接多个蓝牙麦克风时枚举与指定切换），
+ * 并把系统录音通路切换到所选的蓝牙 SCO / BLE 音频设备。
  */
 class BluetoothMicManager(context: Context) {
     private val appContext = context.applicationContext
@@ -38,6 +50,7 @@ class BluetoothMicManager(context: Context) {
 
     private var monitoring = false
     private var routed = false
+    @Volatile private var preferredKey: String? = null
 
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = refresh()
@@ -59,38 +72,95 @@ class BluetoothMicManager(context: Context) {
         }
     }
 
-    fun refresh() {
-        val device = findBluetoothInput()
-        _state.value = BtMicState(
-            available = device != null,
-            deviceName = device?.productName?.toString()?.takeIf { it.isNotBlank() },
-        )
+    fun setPreferredKey(key: String?) {
+        preferredKey = key
+        refresh()
     }
 
-    /** 当前连接的蓝牙输入设备（录音端）。 */
-    fun findBluetoothInput(): AudioDeviceInfo? =
-        audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { isBluetoothType(it.type) }
+    fun refresh() {
+        val inputs = findBluetoothInputs()
+        val list = inputs.map { info ->
+            val addr = deviceAddress(info)
+            val name = info.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Bluetooth Mic"
+            BtMicDevice(id = info.id, name = name, address = addr)
+        }
+        _state.value = BtMicState(devices = list, preferredKey = preferredKey)
+    }
+
+    /** 所有当前已连接的蓝牙录音输入设备（按稳定 key 去重，优先 SCO）。 */
+    fun findBluetoothInputs(): List<AudioDeviceInfo> {
+        val raw = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
+            .filter { isBluetoothType(it.type) }
+            .sortedBy { if (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) 0 else 1 }
+        val seen = LinkedHashSet<String>()
+        val result = ArrayList<AudioDeviceInfo>(raw.size)
+        for (d in raw) {
+            val addr = deviceAddress(d)
+            val name = d.productName?.toString().orEmpty()
+            val key = addr.takeIf { it.isNotBlank() } ?: name.takeIf { it.isNotBlank() } ?: d.id.toString()
+            if (seen.add(key)) result.add(d)
+        }
+        return result
+    }
+
+    /** 查找指定蓝牙输入设备；若未指定或已断开，则按参数决定是否回退到第一个可用设备。 */
+    fun findBluetoothInput(
+        preferredId: Int? = null,
+        preferredKey: String? = this.preferredKey,
+        fallbackToFirst: Boolean = true,
+    ): AudioDeviceInfo? {
+        val inputs = findBluetoothInputs()
+        if (inputs.isEmpty()) return null
+        if (preferredId != null && preferredId >= 0) {
+            inputs.firstOrNull { it.id == preferredId }?.let { return it }
+        }
+        if (!preferredKey.isNullOrBlank()) {
+            inputs.firstOrNull { deviceKey(it) == preferredKey }?.let { return it }
+        }
+        return if (fallbackToFirst) inputs.firstOrNull() else null
+    }
 
     private fun isBluetoothType(type: Int): Boolean =
         type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_HEADSET)
 
+    private fun deviceAddress(info: AudioDeviceInfo): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.address.orEmpty() else ""
+
+    private fun deviceKey(info: AudioDeviceInfo): String =
+        deviceAddress(info).takeIf { it.isNotBlank() }
+            ?: info.productName?.toString()?.takeIf { it.isNotBlank() }
+            ?: info.id.toString()
+
     /**
-     * 把通话/录音通路切到蓝牙麦克风。成功返回 true。
-     * Android 12+ 使用 setCommunicationDevice，旧版本使用 startBluetoothSco。
+     * 把通话/录音通路切到指定蓝牙麦克风。成功返回 true。
+     * Android 12+ 使用 setCommunicationDevice（支持精准路由到指定蓝牙设备），旧版本使用 startBluetoothSco。
      */
-    suspend fun routeToBluetooth(): Boolean {
+    suspend fun routeToBluetooth(preferredId: Int? = null, preferredKey: String? = this.preferredKey): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            routeModern()
+            routeModern(preferredId, preferredKey)
         } else {
             routeLegacy()
         }
     }
 
-    private suspend fun routeModern(): Boolean {
+    private suspend fun routeModern(preferredId: Int?, preferredKey: String?): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-        val target = audioManager.availableCommunicationDevices
-            .firstOrNull { isBluetoothType(it.type) } ?: return false
+        val btCommDevices = audioManager.availableCommunicationDevices
+            .filter { isBluetoothType(it.type) }
+        if (btCommDevices.isEmpty()) return false
+
+        val preferredInput = findBluetoothInput(preferredId, preferredKey)
+        val wantedAddr = preferredInput?.let { deviceAddress(it) }.orEmpty()
+        val wantedName = preferredInput?.productName?.toString().orEmpty()
+
+        val target = btCommDevices.firstOrNull { d ->
+            (preferredId != null && preferredId >= 0 && d.id == preferredId) ||
+                (wantedAddr.isNotBlank() && deviceAddress(d) == wantedAddr) ||
+                (!preferredKey.isNullOrBlank() && deviceKey(d) == preferredKey) ||
+                (wantedName.isNotBlank() && d.productName?.toString() == wantedName)
+        } ?: btCommDevices.first()
+
         audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
         if (!audioManager.setCommunicationDevice(target)) {
             audioManager.mode = AudioManager.MODE_NORMAL
@@ -101,7 +171,7 @@ class BluetoothMicManager(context: Context) {
             while (audioManager.communicationDevice?.id != target.id) delay(100)
             true
         } ?: false
-        if (ok) delay(400) // 给 SCO 链路一点建立时间，避免开头几百毫秒录到手机麦克风
+        if (ok) delay(400) // 给 SCO 链路一点建立时间，避免开头几百毫秒录到本机麦克风
         return ok
     }
 

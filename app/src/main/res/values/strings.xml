@@ -26,15 +26,15 @@
     <string name="format_m4a">M4A</string>
     <string name="format_wav">WAV</string>
     <string name="mic_bluetooth">Bluetooth Mic</string>
-    <string name="mic_phone">Phone Mic</string>
+    <string name="mic_phone">Built-in Mic</string>
     <string name="mic_chip_bluetooth">Bluetooth</string>
-    <string name="mic_chip_phone">Phone</string>
+    <string name="mic_chip_phone">Built-in</string>
     <string name="quality_mono">Mono</string>
     <string name="quality_stereo">Stereo</string>
-    <string name="quality_mono_summary_m4a">Mono M4A · Phone 48 kHz (~1.0 MB/min), BT 16 kHz (~0.5 MB/min)</string>
-    <string name="quality_mono_summary_wav">Mono WAV lossless · Phone 48 kHz (~5.8 MB/min), BT 16 kHz (~1.9 MB/min)</string>
-    <string name="quality_stereo_summary_m4a">Stereo M4A · Phone/USB 48 kHz (~1.4 MB/min), BT falls back to mono</string>
-    <string name="quality_stereo_summary_wav">Stereo WAV lossless · Phone/USB 48 kHz (~11.5 MB/min), BT falls back to mono</string>
+    <string name="quality_mono_summary_m4a">Mono M4A · Device 48 kHz (~1.0 MB/min), BT 16 kHz (~0.5 MB/min)</string>
+    <string name="quality_mono_summary_wav">Mono WAV lossless · Device 48 kHz (~5.8 MB/min), BT 16 kHz (~1.9 MB/min)</string>
+    <string name="quality_stereo_summary_m4a">Stereo M4A · Device/USB 48 kHz (~1.4 MB/min), BT falls back to mono</string>
+    <string name="quality_stereo_summary_wav">Stereo WAV lossless · Device/USB 48 kHz (~11.5 MB/min), BT falls back to mono</string>
 
     <!-- Home Screen -->
     <string name="home_selected_days">%1$d days selected</string>
@@ -49,14 +49,16 @@
     <string name="home_empty_hint">No recordings yet. Tap the red button above to start recording.</string>
     <string name="home_day_summary">%1$d recordings · Total %2$s</string>
     <string name="home_latest_merged">Latest merged: %1$s</string>
-    <string name="home_mic_phone_title">Built-in Phone Mic</string>
-    <string name="home_mic_phone_desc_bt_connected">Manually switched to phone mic (Bluetooth connected)</string>
-    <string name="home_mic_phone_desc">Using built-in phone microphone</string>
+    <string name="home_mic_phone_title">Built-in Microphone</string>
+    <string name="home_mic_phone_desc_bt_connected">Manually switched to built-in mic (Bluetooth connected)</string>
+    <string name="home_mic_phone_desc">Using built-in device microphone</string>
     <string name="home_mic_bt_default">Bluetooth Mic</string>
     <string name="home_mic_bt_disconnected">No Bluetooth Mic Connected</string>
     <string name="home_mic_bt_connected_desc">Bluetooth audio input connected</string>
+    <string name="home_mic_bt_multi_desc">%1$d Bluetooth mics connected · Tap to switch</string>
     <string name="home_mic_bt_disconnected_desc">Connect any Bluetooth mic in system Bluetooth settings</string>
     <string name="home_connect_btn">Connect</string>
+    <string name="home_switch_bt_btn">Switch</string>
     <string name="home_status_ready">Ready · %1$s · %2$s · %3$s</string>
     <string name="home_status_preparing_bt">Connecting Bluetooth mic…</string>
     <string name="home_status_preparing">Preparing…</string>
@@ -70,9 +72,9 @@
     <string name="home_cd_pause_resume">Pause / Resume</string>
     <string name="home_cd_stop">Stop</string>
     <string name="home_no_bt_title">No Bluetooth Mic Detected</string>
-    <string name="home_no_bt_message">Put your Bluetooth microphone in pairing mode and connect it in Settings › Bluetooth.\n\nYou can also record directly using the built-in phone microphone.</string>
+    <string name="home_no_bt_message">Put your Bluetooth microphone in pairing mode and connect it in Settings › Bluetooth.\n\nYou can also record directly using the built-in device microphone.</string>
     <string name="home_no_bt_open_settings">Bluetooth Settings</string>
-    <string name="home_no_bt_use_phone">Use Phone Mic</string>
+    <string name="home_no_bt_use_phone">Use Built-in Mic</string>
     <string name="home_delete_days_title">Delete Selected Days</string>
     <string name="home_delete_days_message">Delete %1$d selected days (%2$d recordings total)? This cannot be undone.</string>
     <string name="home_permission_mic_required">Microphone permission is required to record</string>
@@ -91,7 +93,6 @@
     <string name="row_cd_play_pause">Play / Pause</string>
     <string name="row_cd_trim">Trim</string>
     <string name="row_latest_merged_badge">Latest</string>
-    <string name="row_chapters_btn">Chapters (%1$d)</string>
     <string name="err_low_storage">Storage is low (under 50 MB). Please free up space before recording.</string>
     <string name="menu_convert_to_m4a">Convert to M4A</string>
     <string name="menu_file_details">File details</string>
@@ -172,7 +173,7 @@
     <string name="notif_action_stop">Stop &amp; Save</string>
     <string name="err_bt_switch_failed">Failed to switch to Bluetooth mic. Check that it is connected and not used by another app.</string>
     <string name="err_mic_init_failed">Microphone initialization failed. Check permission or if another app is recording.</string>
-    <string name="warn_bt_disconnected">Bluetooth mic disconnected; recording may fall back to phone mic or silence.</string>
+    <string name="warn_bt_disconnected">Bluetooth mic disconnected; recording may fall back to built-in mic or silence.</string>
     <string name="warn_bt_disconnected_paused">Bluetooth mic disconnected; recording paused automatically. Reconnect to resume or tap Stop to save.</string>
     <string name="warn_audio_focus_lost">Audio focus lost (e.g. incoming call); recording paused automatically.</string>
     <string name="err_recording_too_short">Recording too short, not saved</string>

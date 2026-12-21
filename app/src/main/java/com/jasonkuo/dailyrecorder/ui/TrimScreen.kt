@@ -2,6 +2,7 @@
 
 package com.jasonkuo.dailyrecorder.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +72,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -182,10 +186,37 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
         }
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val topBarHeight = if (isLandscape) 44.dp else TopAppBarDefaults.TopAppBarExpandedHeight
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.trim_title)) },
+                expandedHeight = topBarHeight,
+                title = {
+                    if (isLandscape && duration > 0L) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                file.nameWithoutExtension,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Text(
+                                "${formatPrecise(duration)} · ${file.extension.uppercase()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    } else {
+                        Text(stringResource(R.string.trim_title))
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
@@ -327,6 +358,11 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     range = next
                 },
                 valueRange = 0f..1f,
+                startThumb = { RangeThumb(active = activeHandle == TrimHandle.START) },
+                endThumb = { RangeThumb(active = activeHandle == TrimHandle.END) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
             )
         }
 
@@ -365,13 +401,47 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
             )
 
-            FilledTonalButton(
-                onClick = { if (previewing) vm.player.stop() else vm.player.play(file, startMs, endMs) },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(if (previewing) Icons.Filled.Stop else Icons.Filled.PlayArrow, null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(if (previewing) R.string.trim_preview_stop else R.string.trim_preview_start))
+                FilledTonalButton(
+                    onClick = { if (previewing) vm.player.stop() else vm.player.play(file, startMs, endMs) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(if (previewing) Icons.Filled.Stop else Icons.Filled.PlayArrow, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (previewing) R.string.trim_preview_stop else R.string.trim_preview_start))
+                }
+                val speedLabel = if (playerState.speed == 1.0f || playerState.speed == 2.0f) {
+                    "${playerState.speed.toInt()}.0×"
+                } else {
+                    String.format(Locale.US, "%.1f×", playerState.speed)
+                }
+                val cycleSpeed: () -> Unit = {
+                    val next = when {
+                        playerState.speed < 1.25f -> 1.5f
+                        playerState.speed < 1.75f -> 2.0f
+                        else -> 1.0f
+                    }
+                    vm.player.setSpeed(next)
+                }
+                if (playerState.speed != 1.0f) {
+                    FilledTonalButton(
+                        onClick = cycleSpeed,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(speedLabel)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = cycleSpeed,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(speedLabel)
+                    }
+                }
             }
 
             Spacer(Modifier.height(4.dp))
@@ -405,17 +475,19 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            file.nameWithoutExtension,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            stringResource(R.string.trim_total_duration, formatPrecise(duration), file.extension.uppercase()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (!isLandscape) {
+                            Text(
+                                file.nameWithoutExtension,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                stringResource(R.string.trim_total_duration, formatPrecise(duration), file.extension.uppercase()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         waveformSection(waveHeight)
                     }
                     Column(
@@ -456,6 +528,29 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
             onDismiss = { confirmOverwrite = false },
             onConfirm = { vm.trim(file, startMs, endMs, overwrite = true, onDone = onBack) },
         )
+    }
+}
+
+@Composable
+private fun RangeThumb(active: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = if (active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
+        modifier = Modifier
+            .width(if (active) 14.dp else 12.dp)
+            .height(if (active) 40.dp else 36.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(if (active) 16.dp else 14.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(Color.White.copy(alpha = 0.85f)),
+            )
+        }
     }
 }
 
@@ -638,10 +733,12 @@ private fun InteractiveWaveform(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val w = size.width.toFloat().coerceAtLeast(1f)
+                    val inset = 22.dp.toPx()
+                    val contentW = (w - inset * 2f).coerceAtLeast(1f)
                     val span = 1f / curZoom
-                    val startX = ((curRange.start - curViewStart) / span) * w
-                    val endX = ((curRange.endInclusive - curViewStart) / span) * w
-                    val hitSlop = 32.dp.toPx()
+                    val startX = inset + ((curRange.start - curViewStart) / span) * contentW
+                    val endX = inset + ((curRange.endInclusive - curViewStart) / span) * contentW
+                    val hitSlop = 38.dp.toPx()
 
                     val distStart = abs(down.position.x - startX)
                     val distEnd = abs(down.position.x - endX)
@@ -668,9 +765,9 @@ private fun InteractiveWaveform(
                                 val newZoom = (oldZoom * zChange).coerceIn(1f, 20f)
                                 val oldSpan = 1f / oldZoom
                                 val newSpan = 1f / newZoom
-                                val cFrac = (centroid.x / w).coerceIn(0f, 1f)
+                                val cFrac = ((centroid.x - inset) / contentW).coerceIn(0f, 1f)
                                 val focusAudio = curViewStart + cFrac * oldSpan
-                                val panned = focusAudio - cFrac * newSpan - (pan.x / w) * newSpan
+                                val panned = focusAudio - cFrac * newSpan - (pan.x / contentW) * newSpan
                                 onViewportChange(newZoom, panned.coerceIn(0f, (1f - newSpan).coerceAtLeast(0f)))
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
@@ -681,19 +778,19 @@ private fun InteractiveWaveform(
                                 val curSpan = 1f / curZoom
                                 when (draggingHandle) {
                                     TrimHandle.START -> {
-                                        val nextStart = (curViewStart + (change.position.x / w) * curSpan)
+                                        val nextStart = (curViewStart + ((change.position.x - inset) / contentW) * curSpan)
                                             .coerceIn(0f, curRange.endInclusive)
                                         onRangeChange(nextStart..curRange.endInclusive)
                                         change.consume()
                                     }
                                     TrimHandle.END -> {
-                                        val nextEnd = (curViewStart + (change.position.x / w) * curSpan)
+                                        val nextEnd = (curViewStart + ((change.position.x - inset) / contentW) * curSpan)
                                             .coerceIn(curRange.start, 1f)
                                         onRangeChange(curRange.start..nextEnd)
                                         change.consume()
                                     }
                                     null -> if (curZoom > 1.01f) {
-                                        val nextViewStart = (curViewStart - (dx / w) * curSpan)
+                                        val nextViewStart = (curViewStart - (dx / contentW) * curSpan)
                                             .coerceIn(0f, (1f - curSpan).coerceAtLeast(0f))
                                         onViewportChange(curZoom, nextViewStart)
                                         change.consume()
@@ -707,6 +804,8 @@ private fun InteractiveWaveform(
     ) {
         val w = size.width
         val h = size.height
+        val inset = 22.dp.toPx()
+        val contentW = (w - inset * 2f).coerceAtLeast(1f)
         val mid = h / 2f
         val n = peaks.size
         val span = 1f / zoom
@@ -720,7 +819,7 @@ private fun InteractiveWaveform(
             val maxBars = 240
             val step = max(1, visibleCount / maxBars)
             val barCount = (visibleCount + step - 1) / step
-            val barW = w / barCount
+            val barW = contentW / barCount
 
             var bar = 0
             var idx = firstIdx
@@ -731,7 +830,7 @@ private fun InteractiveWaveform(
                     if (peaks[j] > peak) peak = peaks[j]
                 }
                 val frac = (idx + step / 2f) / n
-                val x = bar * barW + barW / 2f
+                val x = inset + bar * barW + barW / 2f
                 val amp = max(1.5f, peak * mid * 0.86f)
                 drawLine(
                     color = if (frac >= range.start && frac <= range.endInclusive) selectedColor else unselectedColor,
@@ -744,19 +843,19 @@ private fun InteractiveWaveform(
             }
         }
 
-        fun fracToX(f: Float): Float = ((f - viewStart) / span) * w
+        fun fracToX(f: Float): Float = inset + ((f - viewStart) / span) * contentW
 
         val startX = fracToX(range.start)
         val endX = fracToX(range.endInclusive)
         val shade = Color.Black.copy(alpha = 0.16f)
 
         // 未选中区域加暗
-        if (startX > 0f) {
-            drawRect(shade, topLeft = Offset.Zero, size = Size(min(w, startX), h))
+        if (startX > inset) {
+            drawRect(shade, topLeft = Offset(inset, 0f), size = Size(min(contentW, startX - inset), h))
         }
-        if (endX < w) {
-            val left = max(0f, endX)
-            drawRect(shade, topLeft = Offset(left, 0f), size = Size(w - left, h))
+        if (endX < inset + contentW) {
+            val left = max(inset, endX)
+            drawRect(shade, topLeft = Offset(left, 0f), size = Size(inset + contentW - left, h))
         }
 
         // 播放头
@@ -767,13 +866,13 @@ private fun InteractiveWaveform(
             }
         }
 
-        // 起点与终点移动轴（选中时加粗并高亮圆点手柄）
+        // 起点与终点移动轴（选中时加粗并高亮圆点手柄，两侧留安全内边距避免贴边难按）
         fun drawHandle(x: Float, isActive: Boolean) {
-            if (x < -12.dp.toPx() || x > w + 12.dp.toPx()) return
-            val clampedX = x.coerceIn(0f, w)
+            if (x < inset - 12.dp.toPx() || x > inset + contentW + 12.dp.toPx()) return
+            val clampedX = x.coerceIn(inset, inset + contentW)
             val color = if (isActive) activeColor else selectedColor
-            val lineW = if (isActive) 3.5.dp.toPx() else 2.dp.toPx()
-            val knobR = if (isActive) 10.dp.toPx() else 7.dp.toPx()
+            val lineW = if (isActive) 3.5.dp.toPx() else 2.2.dp.toPx()
+            val knobR = if (isActive) 11.dp.toPx() else 8.5.dp.toPx()
             drawLine(color, Offset(clampedX, 0f), Offset(clampedX, h), strokeWidth = lineW)
             drawCircle(color = color, radius = knobR, center = Offset(clampedX, h - knobR - 6.dp.toPx()))
             if (isActive) {

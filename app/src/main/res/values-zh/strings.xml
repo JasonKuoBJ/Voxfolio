@@ -26,15 +26,15 @@
     <string name="format_m4a">M4A (AAC)</string>
     <string name="format_wav">WAV</string>
     <string name="mic_bluetooth">蓝牙麦克风</string>
-    <string name="mic_phone">手机麦克风</string>
+    <string name="mic_phone">本机麦克风</string>
     <string name="mic_chip_bluetooth">蓝牙</string>
-    <string name="mic_chip_phone">手机</string>
+    <string name="mic_chip_phone">本机</string>
     <string name="quality_mono">单声道</string>
     <string name="quality_stereo">双声道</string>
-    <string name="quality_mono_summary_m4a">单声道 M4A · 手机 48 kHz（约 1.0 MB/分），蓝牙 16 kHz（约 0.5 MB/分）</string>
-    <string name="quality_mono_summary_wav">单声道 WAV 无损 · 手机 48 kHz（约 5.8 MB/分），蓝牙 16 kHz（约 1.9 MB/分）</string>
-    <string name="quality_stereo_summary_m4a">双声道 M4A · 手机/USB 48 kHz（约 1.4 MB/分），蓝牙自动回落单声道</string>
-    <string name="quality_stereo_summary_wav">双声道 WAV 无损 · 手机/USB 48 kHz（约 11.5 MB/分），蓝牙自动回落单声道</string>
+    <string name="quality_mono_summary_m4a">单声道 M4A · 本机 48 kHz（约 1.0 MB/分），蓝牙 16 kHz（约 0.5 MB/分）</string>
+    <string name="quality_mono_summary_wav">单声道 WAV 无损 · 本机 48 kHz（约 5.8 MB/分），蓝牙 16 kHz（约 1.9 MB/分）</string>
+    <string name="quality_stereo_summary_m4a">双声道 M4A · 本机/USB 48 kHz（约 1.4 MB/分），蓝牙自动回落单声道</string>
+    <string name="quality_stereo_summary_wav">双声道 WAV 无损 · 本机/USB 48 kHz（约 11.5 MB/分），蓝牙自动回落单声道</string>
 
     <!-- Home Screen -->
     <string name="home_selected_days">已选 %1$d 天</string>
@@ -49,14 +49,16 @@
     <string name="home_empty_hint">还没有录音，点击上方红色按钮开始录制</string>
     <string name="home_day_summary">%1$d 条录音 · 共 %2$s</string>
     <string name="home_latest_merged">最新合并：%1$s</string>
-    <string name="home_mic_phone_title">手机自带麦克风</string>
-    <string name="home_mic_phone_desc_bt_connected">已手动切换为手机麦克风（蓝牙设备已连接）</string>
-    <string name="home_mic_phone_desc">使用手机内置麦克风录音</string>
+    <string name="home_mic_phone_title">本机自带麦克风</string>
+    <string name="home_mic_phone_desc_bt_connected">已手动切换为本机麦克风（蓝牙设备已连接）</string>
+    <string name="home_mic_phone_desc">使用本机内置麦克风录音</string>
     <string name="home_mic_bt_default">蓝牙麦克风</string>
     <string name="home_mic_bt_disconnected">未连接蓝牙麦克风</string>
     <string name="home_mic_bt_connected_desc">已连接蓝牙音频输入设备</string>
+    <string name="home_mic_bt_multi_desc">已连接 %1$d 个蓝牙麦克风，点击切换</string>
     <string name="home_mic_bt_disconnected_desc">请在系统蓝牙中连接任意蓝牙麦克风</string>
     <string name="home_connect_btn">去连接</string>
+    <string name="home_switch_bt_btn">切换</string>
     <string name="home_status_ready">就绪 · %1$s · %2$s · %3$s</string>
     <string name="home_status_preparing_bt">正在连接蓝牙麦克风…</string>
     <string name="home_status_preparing">正在准备…</string>
@@ -70,9 +72,9 @@
     <string name="home_cd_pause_resume">暂停/继续</string>
     <string name="home_cd_stop">停止</string>
     <string name="home_no_bt_title">未检测到蓝牙麦克风</string>
-    <string name="home_no_bt_message">请先在蓝牙麦克风设备上开启配对，并在手机「设置 › 蓝牙」中完成连接。\n\n也可以改用手机自带麦克风直接录音。</string>
+    <string name="home_no_bt_message">请先在蓝牙麦克风设备上开启配对，并在系统「设置 › 蓝牙」中完成连接。\n\n也可以改用本机自带麦克风直接录音。</string>
     <string name="home_no_bt_open_settings">打开蓝牙设置</string>
-    <string name="home_no_bt_use_phone">改用手机麦克风</string>
+    <string name="home_no_bt_use_phone">改用本机麦克风</string>
     <string name="home_delete_days_title">批量删除日期目录</string>
     <string name="home_delete_days_message">确定删除选中的 %1$d 天（共 %2$d 条录音）吗？此操作无法撤销。</string>
     <string name="home_permission_mic_required">需要麦克风权限才能录音</string>
@@ -91,8 +93,7 @@
     <string name="row_cd_play_pause">播放/暂停</string>
     <string name="row_cd_trim">剪裁</string>
     <string name="row_latest_merged_badge">最新合并</string>
-    <string name="row_chapters_btn">章节 (%1$d)</string>
-    <string name="err_low_storage">手机剩余存储空间不足（低于 50 MB），请清理空间后再录音。</string>
+    <string name="err_low_storage">设备剩余存储空间不足（低于 50 MB），请清理空间后再录音。</string>
     <string name="menu_convert_to_m4a">转为 M4A</string>
     <string name="menu_file_details">文件详情</string>
     <string name="detail_title">文件详情</string>
@@ -172,7 +173,7 @@
     <string name="notif_action_stop">停止并保存</string>
     <string name="err_bt_switch_failed">无法切换到蓝牙麦克风。请确认蓝牙麦克风已连接手机，并且没有被其它应用占用。</string>
     <string name="err_mic_init_failed">麦克风初始化失败，请检查录音权限或是否有其它应用正在录音。</string>
-    <string name="warn_bt_disconnected">蓝牙麦克风已断开，当前可能录到的是手机麦克风或静音</string>
+    <string name="warn_bt_disconnected">蓝牙麦克风已断开，当前可能录到的是本机麦克风或静音</string>
     <string name="warn_bt_disconnected_paused">蓝牙麦克风已断开，已自动暂停录音。重连后可继续，或直接停止保存。</string>
     <string name="warn_audio_focus_lost">音频焦点被占用（如来电），已自动暂停录音</string>
     <string name="err_recording_too_short">录音时间过短，未保存</string>

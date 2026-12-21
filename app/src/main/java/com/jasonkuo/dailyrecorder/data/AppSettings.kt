@@ -114,6 +114,9 @@ class AppSettings(context: Context) {
     private val _lastMergedPath = MutableStateFlow(prefs.getString(KEY_LAST_MERGED_PATH, null))
     val lastMergedPath: StateFlow<String?> = _lastMergedPath.asStateFlow()
 
+    private val _preferredBtKey = MutableStateFlow(prefs.getString(KEY_PREFERRED_BT_KEY, null))
+    val preferredBtKey: StateFlow<String?> = _preferredBtKey.asStateFlow()
+
     fun setSaveFormat(format: SaveFormat) {
         prefs.edit().putString(KEY_FORMAT, format.name).apply()
         _saveFormat.value = format
@@ -186,15 +189,20 @@ class AppSettings(context: Context) {
         _lastMergedPath.value = path
     }
 
+    fun setPreferredBtKey(key: String?) {
+        prefs.edit().apply {
+            if (key == null) remove(KEY_PREFERRED_BT_KEY) else putString(KEY_PREFERRED_BT_KEY, key)
+        }.apply()
+        _preferredBtKey.value = key
+    }
+
     fun replacePath(oldPath: String, newPath: String?) {
         if (_fixedIntroPath.value == oldPath) setFixedIntro(newPath)
         if (_fixedOutroPath.value == oldPath) setFixedOutro(newPath)
         if (_lastMergedPath.value == oldPath) setLastMergedPath(newPath)
     }
 
-    private fun readFormat(): SaveFormat =
-        runCatching { SaveFormat.valueOf(prefs.getString(KEY_FORMAT, SaveFormat.M4A.name)!!) }
-            .getOrDefault(SaveFormat.M4A)
+    private fun readFormat(): SaveFormat = SaveFormat.M4A
 
     private fun readMicSource(): MicSource =
         runCatching { MicSource.valueOf(prefs.getString(KEY_MIC_SOURCE, MicSource.BLUETOOTH.name)!!) }
@@ -229,6 +237,7 @@ class AppSettings(context: Context) {
         private const val KEY_USE_OUTRO = "use_fixed_outro"
         private const val KEY_LAST_CHAPTER = "last_chapter"
         private const val KEY_LAST_MERGED_PATH = "last_merged_path"
+        private const val KEY_PREFERRED_BT_KEY = "preferred_bt_key"
 
         /** 服务等非 UI 场景直接读取当前值。 */
         fun currentFormat(context: Context): SaveFormat = AppSettings(context).saveFormat.value

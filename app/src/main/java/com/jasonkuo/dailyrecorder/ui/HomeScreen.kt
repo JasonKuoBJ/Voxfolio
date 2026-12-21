@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BluetoothConnected
 import androidx.compose.material.icons.filled.BluetoothDisabled
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
@@ -66,6 +68,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -82,6 +86,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -94,6 +99,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -107,6 +113,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jasonkuo.dailyrecorder.R
+import com.jasonkuo.dailyrecorder.audio.BtMicDevice
 import com.jasonkuo.dailyrecorder.audio.BtMicState
 import com.jasonkuo.dailyrecorder.data.AppLanguage
 import com.jasonkuo.dailyrecorder.data.AppOrientation
@@ -233,11 +240,20 @@ fun HomeScreen(
         }
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val topBarHeight = if (isLandscape) 44.dp else TopAppBarDefaults.TopAppBarExpandedHeight
+
     Scaffold(
         topBar = {
             if (daySelectionMode) {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.home_selected_days, selectedGroups.size)) },
+                    expandedHeight = topBarHeight,
+                    title = {
+                        Text(
+                            stringResource(R.string.home_selected_days, selectedGroups.size),
+                            style = if (isLandscape) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = ::exitDaySelection) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.home_exit_manage))
@@ -261,7 +277,13 @@ fun HomeScreen(
                 )
             } else {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
+                    expandedHeight = topBarHeight,
+                    title = {
+                        Text(
+                            stringResource(R.string.app_name),
+                            style = if (isLandscape) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        )
+                    },
                     actions = {
                         IconButton(onClick = { showSettings = true }) {
                             Box {
@@ -335,6 +357,7 @@ fun HomeScreen(
                             onPause = vm::pauseRecording,
                             onResume = vm::resumeRecording,
                             onOpenBtSettings = openBtSettings,
+                            onSelectBtDevice = vm::selectBtDevice,
                             compact = isShort,
                         )
                     }
@@ -410,6 +433,7 @@ fun HomeScreen(
                                 onPause = vm::pauseRecording,
                                 onResume = vm::resumeRecording,
                                 onOpenBtSettings = openBtSettings,
+                                onSelectBtDevice = vm::selectBtDevice,
                             )
                         }
                     }
@@ -629,18 +653,26 @@ private fun RecorderPanel(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onOpenBtSettings: () -> Unit,
+    onSelectBtDevice: (BtMicDevice) -> Unit,
     compact: Boolean = false,
 ) {
     val cardPad = if (compact) 12.dp else 16.dp
-    val innerPad = if (compact) 14.dp else 20.dp
-    val sectionGap = if (compact) 10.dp else 20.dp
-    ElevatedCard(Modifier.fillMaxWidth().padding(cardPad)) {
+    val innerPad = if (compact) 12.dp else 16.dp
+    val sectionGap = if (compact) 8.dp else 12.dp
+    var btMenuOpen by remember { mutableStateOf(false) }
+    val canSwitchBt = micSource == MicSource.BLUETOOTH && bt.devices.size > 1 && !rec.isActive
+    ElevatedCard(Modifier.fillMaxWidth().padding(start = cardPad, end = cardPad, top = 4.dp, bottom = 12.dp)) {
         Column(
             Modifier.fillMaxWidth().padding(innerPad),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // 麦克风状态
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = canSwitchBt) { btMenuOpen = true },
+            ) {
                 Icon(
                     when {
                         rec.isActive && rec.usingBluetooth -> Icons.Filled.BluetoothConnected
@@ -661,6 +693,8 @@ private fun RecorderPanel(
                             else -> stringResource(R.string.home_mic_bt_disconnected)
                         },
                         style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         when {
@@ -669,6 +703,7 @@ private fun RecorderPanel(
                                     if (bt.available) R.string.home_mic_phone_desc_bt_connected
                                     else R.string.home_mic_phone_desc
                                 )
+                            canSwitchBt -> stringResource(R.string.home_mic_bt_multi_desc, bt.devices.size)
                             bt.available -> stringResource(R.string.home_mic_bt_connected_desc)
                             else -> stringResource(R.string.home_mic_bt_disconnected_desc)
                         },
@@ -678,6 +713,33 @@ private fun RecorderPanel(
                 }
                 if (micSource == MicSource.BLUETOOTH && !bt.available && !rec.isActive) {
                     TextButton(onClick = onOpenBtSettings) { Text(stringResource(R.string.home_connect_btn)) }
+                } else if (canSwitchBt) {
+                    Box {
+                        TextButton(onClick = { btMenuOpen = true }) {
+                            Text(stringResource(R.string.home_switch_bt_btn))
+                        }
+                        DropdownMenu(expanded = btMenuOpen, onDismissRequest = { btMenuOpen = false }) {
+                            bt.devices.forEach { dev ->
+                                val isSelected = dev.id == bt.selectedDevice?.id
+                                DropdownMenuItem(
+                                    text = { Text(dev.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    leadingIcon = {
+                                        if (isSelected) {
+                                            Icon(
+                                                Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        btMenuOpen = false
+                                        onSelectBtDevice(dev)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -714,12 +776,12 @@ private fun RecorderPanel(
                 Spacer(Modifier.height(4.dp))
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
                 progress = { if (rec.status == Status.RECORDING) rec.level else 0f },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
 
             when (rec.status) {
                 Status.IDLE -> RecordButton(onClick = onRecord)
@@ -777,19 +839,10 @@ private fun RecorderPanel(
                             )
                         }
                     }
-                    OptionRow(label = stringResource(R.string.home_label_save_format)) {
-                        SaveFormat.entries.forEach { fmt ->
-                            FilterChip(
-                                selected = saveFormat == fmt,
-                                onClick = { onFormatChange(fmt) },
-                                label = { Text(stringResource(fmt.labelRes), maxLines = 1) },
-                            )
-                        }
-                    }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    stringResource(audioQuality.summaryResFor(saveFormat)),
+                    stringResource(audioQuality.summaryResFor(SaveFormat.M4A)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

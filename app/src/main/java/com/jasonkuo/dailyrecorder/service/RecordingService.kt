@@ -78,14 +78,18 @@ class RecordingService : Service() {
         private const val ACTION_PAUSE = "pause"
         private const val ACTION_RESUME = "resume"
         private const val EXTRA_USE_BT = "use_bt"
+        private const val EXTRA_BT_ID = "bt_id"
+        private const val EXTRA_BT_KEY = "bt_key"
 
         private val _state = MutableStateFlow(RecorderState())
         val state: StateFlow<RecorderState> = _state.asStateFlow()
 
-        fun start(context: Context, useBluetooth: Boolean) {
+        fun start(context: Context, useBluetooth: Boolean, btDeviceId: Int = -1, btDeviceKey: String? = null) {
             val intent = Intent(context, RecordingService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_USE_BT, useBluetooth)
+                .putExtra(EXTRA_BT_ID, btDeviceId)
+                .putExtra(EXTRA_BT_KEY, btDeviceKey)
             ContextCompat.startForegroundService(context, intent)
         }
 
@@ -145,7 +149,13 @@ class RecordingService : Service() {
                 if (!goForeground(if (_state.value.isActive) currentText() else getString(R.string.notif_preparing))) {
                     return START_NOT_STICKY
                 }
-                if (!_state.value.isActive) startRecording(intent.getBooleanExtra(EXTRA_USE_BT, true))
+                if (!_state.value.isActive) {
+                    startRecording(
+                        useBluetooth = intent.getBooleanExtra(EXTRA_USE_BT, true),
+                        btDeviceId = intent.getIntExtra(EXTRA_BT_ID, -1),
+                        btDeviceKey = intent.getStringExtra(EXTRA_BT_KEY),
+                    )
+                }
             }
             ACTION_STOP -> stopRecording()
             ACTION_PAUSE -> setPaused(true)
@@ -155,7 +165,7 @@ class RecordingService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startRecording(useBluetooth: Boolean) {
+    private fun startRecording(useBluetooth: Boolean, btDeviceId: Int = -1, btDeviceKey: String? = null) {
         if (!repo.hasEnoughStorage()) {
             fail(getString(R.string.err_low_storage))
             return
@@ -164,8 +174,8 @@ class RecordingService : Service() {
         startJob = scope.launch {
             var deviceName: String? = null
             val device = if (useBluetooth) {
-                val ok = bt.routeToBluetooth()
-                val input = bt.findBluetoothInput()
+                val ok = bt.routeToBluetooth(btDeviceId, btDeviceKey)
+                val input = bt.findBluetoothInput(btDeviceId, btDeviceKey)
                 if (!ok || input == null) {
                     fail(getString(R.string.err_bt_switch_failed))
                     return@launch
@@ -238,17 +248,22 @@ class RecordingService : Service() {
                 channels = activeRecorder.channels,
             )
             updateNotification()
-            startTicker(activeRecorder, useBluetooth)
+            startTicker(activeRecorder, useBluetooth, btDeviceId, btDeviceKey)
         }
     }
 
-    private fun startTicker(r: AudioRecorder, useBluetooth: Boolean) {
+    private fun startTicker(r: AudioRecorder, useBluetooth: Boolean, btDeviceId: Int, btDeviceKey: String?) {
         tickerJob?.cancel()
         tickerJob = scope.launch {
             var tick = 0
             while (isActive) {
                 if (useBluetooth && tick % 10 == 0) {
-                    if (bt.findBluetoothInput() == null) {
+                    val present = bt.findBluetoothInput(
+                        preferredId = btDeviceId,
+                        preferredKey = btDeviceKey,
+                        fallbackToFirst = btDeviceId < 0 && btDeviceKey.isNullOrBlank(),
+                    ) != null
+                    if (!present) {
                         if (_state.value.status == Status.RECORDING) {
                             focusWarning = getString(R.string.warn_bt_disconnected_paused)
                             setPaused(true)

@@ -11,6 +11,7 @@ import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.AudioChapter
 import com.jasonkuo.dailyrecorder.audio.AudioPlayer
 import com.jasonkuo.dailyrecorder.audio.BluetoothMicManager
+import com.jasonkuo.dailyrecorder.audio.BtMicDevice
 import com.jasonkuo.dailyrecorder.audio.BtMicState
 import com.jasonkuo.dailyrecorder.audio.Mp4Chapters
 import com.jasonkuo.dailyrecorder.audio.WavFile
@@ -110,6 +111,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         LocaleHelper.wrapContext(getApplication()).getString(resId, *args)
 
     init {
+        bt.setPreferredKey(settings.preferredBtKey.value)
         bt.startMonitoring()
         cleanupStaleCache()
         recoverInterruptedRecordings()
@@ -241,6 +243,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setUseFixedOutro(enabled: Boolean) = settings.setUseFixedOutro(enabled)
     fun setLastChapter(chapter: String) = settings.setLastChapter(chapter)
 
+    fun selectBtDevice(device: BtMicDevice) {
+        settings.setPreferredBtKey(device.key)
+        bt.setPreferredKey(device.key)
+    }
+
     fun refreshBt() = bt.refresh()
 
     fun refreshStorageAndList() {
@@ -270,7 +277,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun startRecording(useBluetooth: Boolean) {
         if (recorderState.value.isActive) return
         player.stop()
-        RecordingService.start(getApplication(), useBluetooth)
+        val chosen = if (useBluetooth) bt.state.value.selectedDevice else null
+        RecordingService.start(
+            context = getApplication(),
+            useBluetooth = useBluetooth,
+            btDeviceId = chosen?.id ?: -1,
+            btDeviceKey = chosen?.key,
+        )
     }
 
     fun stopRecording() = RecordingService.stop(getApplication())
