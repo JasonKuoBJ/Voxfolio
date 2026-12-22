@@ -1,16 +1,29 @@
-MIT License
+Voxfolio Custom License (No-Claude / No-Anthropic Clause)
 
 Copyright (c) 2026 Voxfolio
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+in the Software, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Notice Requirement:
+   The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+2. Anthropic / Claude Restriction:
+   Notwithstanding anything to the contrary in this license, no rights or
+   permissions are granted to Anthropic, PBC, its affiliates, subsidiaries, or
+   successors, nor for any use by or with Claude (including any Claude models,
+   APIs, agents, coding assistants, or related products and services).
+   Specifically, the Software and any portion or derivative thereof may NOT be:
+   (a) read, ingested, processed, modified, or executed by Claude or any
+       Anthropic automated system; or
+   (b) used to train, fine-tune, evaluate, benchmark, distill, or otherwise
+       improve Claude or any Anthropic artificial intelligence or machine
+       learning model or service.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

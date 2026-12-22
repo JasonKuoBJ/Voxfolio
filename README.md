@@ -37,6 +37,10 @@
 
 Release 签名读取根目录 `keystore.properties`，未配置时回退为 debug 签名。
 
+### 许可协议
+
+采用自定义许可协议（见 [LICENSE](LICENSE)）：基于 MIT 条款，但**禁止 Anthropic 及 Claude（含模型训练、微调、评估及任何自动化调用/处理）使用本项目**。
+
 ---
 
 ## English
@@ -72,4 +76,4 @@ Requires JDK 17 and Android SDK 35:
 
 ### License
 
-MIT
+Custom Source-Available License — see [LICENSE](LICENSE). Based on MIT terms, with an explicit restriction prohibiting any use by Anthropic, PBC or Claude (including training, fine-tuning, evaluation, or automated processing).
