@@ -111,6 +111,12 @@ class AppSettings(context: Context) {
     private val _lastChapter = MutableStateFlow(prefs.getString(KEY_LAST_CHAPTER, "1") ?: "1")
     val lastChapter: StateFlow<String> = _lastChapter.asStateFlow()
 
+    private val _lastMergeTitle = MutableStateFlow(prefs.getString(KEY_LAST_MERGE_TITLE, "") ?: "")
+    val lastMergeTitle: StateFlow<String> = _lastMergeTitle.asStateFlow()
+
+    private val _recentMergeTitles = MutableStateFlow(readRecentTitles())
+    val recentMergeTitles: StateFlow<List<String>> = _recentMergeTitles.asStateFlow()
+
     private val _lastMergedPath = MutableStateFlow(prefs.getString(KEY_LAST_MERGED_PATH, null))
     val lastMergedPath: StateFlow<String?> = _lastMergedPath.asStateFlow()
 
@@ -182,6 +188,26 @@ class AppSettings(context: Context) {
         _lastChapter.value = v
     }
 
+    fun recordMergeTitle(title: String) {
+        val clean = title.trim()
+        prefs.edit().putString(KEY_LAST_MERGE_TITLE, clean).apply()
+        _lastMergeTitle.value = clean
+        if (clean.isNotEmpty()) {
+            val next = buildList {
+                add(clean)
+                _recentMergeTitles.value.forEach { if (it != clean && size < 8) add(it) }
+            }
+            prefs.edit().putString(KEY_RECENT_MERGE_TITLES, next.joinToString("\n")).apply()
+            _recentMergeTitles.value = next
+        }
+    }
+
+    fun removeRecentMergeTitle(title: String) {
+        val next = _recentMergeTitles.value.filter { it != title }
+        prefs.edit().putString(KEY_RECENT_MERGE_TITLES, next.joinToString("\n")).apply()
+        _recentMergeTitles.value = next
+    }
+
     fun setLastMergedPath(path: String?) {
         prefs.edit().apply {
             if (path == null) remove(KEY_LAST_MERGED_PATH) else putString(KEY_LAST_MERGED_PATH, path)
@@ -224,6 +250,15 @@ class AppSettings(context: Context) {
         runCatching { AppOrientation.valueOf(prefs.getString(KEY_ORIENTATION, AppOrientation.AUTO.name)!!) }
             .getOrDefault(AppOrientation.AUTO)
 
+    private fun readRecentTitles(): List<String> =
+        prefs.getString(KEY_RECENT_MERGE_TITLES, null)
+            ?.split("\n")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            ?.take(8)
+            .orEmpty()
+
     companion object {
         private const val KEY_FORMAT = "save_format"
         private const val KEY_MIC_SOURCE = "mic_source"
@@ -236,6 +271,8 @@ class AppSettings(context: Context) {
         private const val KEY_USE_INTRO = "use_fixed_intro"
         private const val KEY_USE_OUTRO = "use_fixed_outro"
         private const val KEY_LAST_CHAPTER = "last_chapter"
+        private const val KEY_LAST_MERGE_TITLE = "last_merge_title"
+        private const val KEY_RECENT_MERGE_TITLES = "recent_merge_titles"
         private const val KEY_LAST_MERGED_PATH = "last_merged_path"
         private const val KEY_PREFERRED_BT_KEY = "preferred_bt_key"
 

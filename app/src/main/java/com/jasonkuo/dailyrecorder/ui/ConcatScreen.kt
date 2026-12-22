@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.jasonkuo.dailyrecorder.ui
 
@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -101,6 +103,8 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
     val useFixedIntro by vm.useFixedIntro.collectAsStateWithLifecycle()
     val useFixedOutro by vm.useFixedOutro.collectAsStateWithLifecycle()
     val lastChapter by vm.lastChapter.collectAsStateWithLifecycle()
+    val lastMergeTitle by vm.lastMergeTitle.collectAsStateWithLifecycle()
+    val recentMergeTitles by vm.recentMergeTitles.collectAsStateWithLifecycle()
     val snackbar = rememberMessageSnackbar(vm)
 
     var showAll by rememberSaveable { mutableStateOf(initialDay == null) }
@@ -289,11 +293,15 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
         MergeNameDialog(
             initialDate = defaultDate,
             initialChapter = lastChapter,
+            initialTitle = lastMergeTitle,
+            recentTitles = recentMergeTitles,
             summary = summary,
+            onRemoveRecentTitle = vm::removeRecentMergeTitle,
             onDismiss = { showMergeDialog = false },
-            onConfirm = { fullName, chapter ->
+            onConfirm = { fullName, chapter, title ->
                 showMergeDialog = false
                 if (chapter.isNotBlank()) vm.setLastChapter(chapter)
+                vm.recordMergeTitle(title)
                 vm.concat(finalList.map { it.file }, fullName, onDone = onBack)
             },
         )
@@ -621,15 +629,18 @@ private fun buildFormattedMergeName(date: String, chapter: String, title: String
 private fun MergeNameDialog(
     initialDate: String,
     initialChapter: String,
+    initialTitle: String,
+    recentTitles: List<String>,
     summary: String,
+    onRemoveRecentTitle: (String) -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: (fullName: String, chapter: String) -> Unit,
+    onConfirm: (fullName: String, chapter: String, title: String) -> Unit,
 ) {
     var date by remember { mutableStateOf(initialDate) }
     var chapter by remember { mutableStateOf(initialChapter) }
-    var title by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf(initialTitle) }
     var seq by remember { mutableStateOf("1") }
-    var fullName by remember { mutableStateOf(buildFormattedMergeName(initialDate, initialChapter, "", "1")) }
+    var fullName by remember { mutableStateOf(buildFormattedMergeName(initialDate, initialChapter, initialTitle, "1")) }
     val titleFocusRequester = remember { FocusRequester() }
 
     fun syncFullName(d: String = date, ch: String = chapter, t: String = title, s: String = seq) {
@@ -720,6 +731,13 @@ private fun MergeNameDialog(
                         onValueChange = { title = it; syncFullName(t = it) },
                         label = { Text(stringResource(R.string.concat_field_title)) },
                         placeholder = { Text(stringResource(R.string.concat_field_title_hint)) },
+                        trailingIcon = {
+                            if (title.isNotEmpty()) {
+                                IconButton(onClick = { title = ""; syncFullName(t = "") }) {
+                                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -728,10 +746,35 @@ private fun MergeNameDialog(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 val trimmed = fullName.trim()
-                                if (trimmed.isNotBlank()) onConfirm(trimmed, chapter)
+                                if (trimmed.isNotBlank()) onConfirm(trimmed, chapter, title)
                             }
                         ),
                     )
+
+                    if (recentTitles.isNotEmpty()) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            recentTitles.forEach { saved ->
+                                FilterChip(
+                                    selected = title == saved,
+                                    onClick = { title = saved; syncFullName(t = saved) },
+                                    label = { Text(saved, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clickable { onRemoveRecentTitle(saved) },
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
 
                     OutlinedTextField(
                         value = fullName,
@@ -743,7 +786,7 @@ private fun MergeNameDialog(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 val trimmed = fullName.trim()
-                                if (trimmed.isNotBlank()) onConfirm(trimmed, chapter)
+                                if (trimmed.isNotBlank()) onConfirm(trimmed, chapter, title)
                             }
                         ),
                     )
@@ -756,7 +799,7 @@ private fun MergeNameDialog(
                         TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
                         Spacer(Modifier.width(8.dp))
                         Button(
-                            onClick = { onConfirm(fullName.trim(), chapter) },
+                            onClick = { onConfirm(fullName.trim(), chapter, title) },
                             enabled = fullName.isNotBlank(),
                         ) {
                             Text(stringResource(R.string.concat_dialog_confirm))

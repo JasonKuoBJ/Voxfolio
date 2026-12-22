@@ -68,6 +68,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val useFixedIntro: StateFlow<Boolean> = settings.useFixedIntro
     val useFixedOutro: StateFlow<Boolean> = settings.useFixedOutro
     val lastChapter: StateFlow<String> = settings.lastChapter
+    val lastMergeTitle: StateFlow<String> = settings.lastMergeTitle
+    val recentMergeTitles: StateFlow<List<String>> = settings.recentMergeTitles
     val lastMergedPath: StateFlow<String?> = settings.lastMergedPath
 
     private val _availableUpdate = MutableStateFlow<ReleaseInfo?>(null)
@@ -242,6 +244,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setUseFixedIntro(enabled: Boolean) = settings.setUseFixedIntro(enabled)
     fun setUseFixedOutro(enabled: Boolean) = settings.setUseFixedOutro(enabled)
     fun setLastChapter(chapter: String) = settings.setLastChapter(chapter)
+    fun recordMergeTitle(title: String) = settings.recordMergeTitle(title)
+    fun removeRecentMergeTitle(title: String) = settings.removeRecentMergeTitle(title)
 
     fun selectBtDevice(device: BtMicDevice) {
         settings.setPreferredBtKey(device.key)
