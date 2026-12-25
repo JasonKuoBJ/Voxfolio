@@ -95,6 +95,7 @@
     <string name="row_latest_merged_badge">Latest</string>
     <string name="err_low_storage">Storage is low (under 50 MB). Please free up space before recording.</string>
     <string name="menu_convert_to_m4a">Convert to M4A</string>
+    <string name="menu_send_to_device">Send to Device</string>
     <string name="menu_file_details">File details</string>
     <string name="detail_title">File Details</string>
     <string name="detail_filename">Filename</string>
@@ -270,4 +271,36 @@
     <string name="update_open_browser">Open in Browser</string>
     <string name="update_download_cancelled">Download cancelled</string>
     <string name="update_download_failed">Download failed (network timeout or blocked). Retry or open in browser: %1$s</string>
+
+    <!-- LAN Transfer -->
+    <string name="lan_title">LAN Transfer</string>
+    <string name="lan_tab_send">Send</string>
+    <string name="lan_tab_receive">Receive</string>
+    <string name="lan_target_device">Target Device</string>
+    <string name="lan_rescan">Rescan</string>
+    <string name="lan_no_peers_hint">Searching for Voxfolio devices in Receive mode on the same Wi-Fi… Or enter IP:port below.</string>
+    <string name="lan_manual_hint">e.g. 192.168.1.105:45872</string>
+    <string name="lan_connect">Connect</string>
+    <string name="lan_connecting">Connecting…</string>
+    <string name="lan_invalid_address">Invalid address. Use format like 192.168.1.105:45872</string>
+    <string name="lan_connected_device">Connected to %1$s</string>
+    <string name="lan_connect_failed">Unable to connect. Ensure the other device is in Receive mode on the same Wi-Fi</string>
+    <string name="lan_pick_files_hint">Select recordings to send (multi-select)</string>
+    <string name="lan_selected_summary">%1$d selected · Total %2$s</string>
+    <string name="lan_send_btn_ready">Send to %1$s (%2$d)</string>
+    <string name="lan_send_btn_idle">Choose target device and files</string>
+    <string name="lan_sending_title">Sending (%1$d/%2$d)</string>
+    <string name="lan_send_success">Sent %1$d file(s) to %2$s</string>
+    <string name="lan_send_failed">Send failed: %1$s</string>
+    <string name="lan_send_cancelled">Transfer cancelled</string>
+    <string name="lan_receiving_ready">Ready to Receive · %1$s</string>
+    <string name="lan_receiving_stopped">Receiver stopped</string>
+    <string name="lan_copy_address">Copy address</string>
+    <string name="lan_address_copied">Address copied</string>
+    <string name="lan_no_wifi_ip">No local Wi-Fi IP detected. Connect to Wi-Fi first</string>
+    <string name="lan_retry">Retry</string>
+    <string name="lan_receive_hint">Keep this screen open on the same Wi-Fi. Received files are automatically saved into Recordings/每日录音 under their date folder.</string>
+    <string name="lan_receiving_file">Receiving: %1$s</string>
+    <string name="lan_received_list_title">Received (%1$d)</string>
+    <string name="lan_received_item_meta">Saved to %1$s · %2$s</string>
 </resources>

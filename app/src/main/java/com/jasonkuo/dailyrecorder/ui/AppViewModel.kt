@@ -23,12 +23,16 @@ import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.DownloadHandle
 import com.jasonkuo.dailyrecorder.data.DownloadProgress
+import com.jasonkuo.dailyrecorder.data.LanPeer
+import com.jasonkuo.dailyrecorder.data.LanTransferManager
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.data.MicSource
+import com.jasonkuo.dailyrecorder.data.ReceiverState
 import com.jasonkuo.dailyrecorder.data.Recording
 import com.jasonkuo.dailyrecorder.data.RecordingRepository
 import com.jasonkuo.dailyrecorder.data.ReleaseInfo
 import com.jasonkuo.dailyrecorder.data.SaveFormat
+import com.jasonkuo.dailyrecorder.data.SendProgress
 import com.jasonkuo.dailyrecorder.data.UpdateChecker
 import com.jasonkuo.dailyrecorder.service.RecordingService
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +78,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val interruptAlertSound: StateFlow<Boolean> = settings.interruptAlertSound
     val interruptAlertVibrate: StateFlow<Boolean> = settings.interruptAlertVibrate
     val interruptAlertFlash: StateFlow<Boolean> = settings.interruptAlertFlash
+    val lastLanTarget: StateFlow<String> = settings.lastLanTarget
+
+    private val lanTransfer = LanTransferManager(app, repo) { refresh() }
+    val lanPeers: StateFlow<List<LanPeer>> = lanTransfer.peers
+    val lanDiscovering: StateFlow<Boolean> = lanTransfer.discovering
+    val lanReceiverState: StateFlow<ReceiverState> = lanTransfer.receiverState
+
+    private val _lanSendProgress = MutableStateFlow<SendProgress?>(null)
+    val lanSendProgress: StateFlow<SendProgress?> = _lanSendProgress.asStateFlow()
+    private var lanSendJob: Job? = null
+    private var pendingLanSendPaths: List<String> = emptyList()
 
     private val _availableUpdate = MutableStateFlow<ReleaseInfo?>(null)
     val availableUpdate: StateFlow<ReleaseInfo?> = _availableUpdate.asStateFlow()
@@ -174,6 +189,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setInterruptAlertSound(enabled: Boolean) = settings.setInterruptAlertSound(enabled)
     fun setInterruptAlertVibrate(enabled: Boolean) = settings.setInterruptAlertVibrate(enabled)
     fun setInterruptAlertFlash(enabled: Boolean) = settings.setInterruptAlertFlash(enabled)
+    fun setLastLanTarget(target: String) = settings.setLastLanTarget(target)
+
+    fun setPendingLanSendPaths(paths: List<String>) {
+        pendingLanSendPaths = paths
+    }
+
+    fun consumePendingLanSendPaths(): List<String> {
+        val list = pendingLanSendPaths
+        pendingLanSendPaths = emptyList()
+        return list
+    }
+
+    fun startLanDiscovery() = lanTransfer.startDiscovery()
+    fun stopLanDiscovery() = lanTransfer.stopDiscovery()
+    fun startLanReceiving() = lanTransfer.startReceiving()
+    fun stopLanReceiving() = lanTransfer.stopReceiving()
+
+    fun verifyLanPeer(host: String, port: Int, onResult: (LanPeer?) -> Unit) {
+        viewModelScope.launch {
+            onResult(lanTransfer.verifyPeer(host, port))
+        }
+    }
+
+    fun sendLanFiles(peer: LanPeer, recordings: List<Recording>, onSuccess: () -> Unit = {}) {
+        if (recordings.isEmpty() || lanSendJob?.isActive == true) return
+        lanSendJob = viewModelScope.launch {
+            val result = runCatching {
+                lanTransfer.sendFiles(peer.host, peer.port, recordings) { p ->
+                    _lanSendProgress.value = p
+                }
+            }
+            _lanSendProgress.value = null
+            lanSendJob = null
+            result
+                .onSuccess { count ->
+                    toast(str(R.string.lan_send_success, count, peer.name))
+                    onSuccess()
+                }
+                .onFailure { err ->
+                    if (err !is kotlinx.coroutines.CancellationException) {
+                        toast(str(R.string.lan_send_failed, err.message ?: ""))
+                    }
+                }
+        }
+    }
+
+    fun cancelLanSend() {
+        lanSendJob?.cancel()
+        lanSendJob = null
+        _lanSendProgress.value = null
+        toast(str(R.string.lan_send_cancelled))
+    }
 
     fun dismissUpdate() {
         _availableUpdate.value = null
@@ -711,6 +778,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         updateDownloadHandle?.cancel()
+        lanSendJob?.cancel()
+        lanTransfer.release()
         bt.stopMonitoring()
         player.stop()
         super.onCleared()

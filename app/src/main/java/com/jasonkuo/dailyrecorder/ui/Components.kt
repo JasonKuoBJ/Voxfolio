@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -103,6 +104,7 @@ fun RecordingRow(
     onDetails: () -> Unit,
     onRename: () -> Unit,
     onConvertToM4a: (() -> Unit)? = null,
+    onSendToDevice: (() -> Unit)? = null,
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -179,6 +181,13 @@ fun RecordingRow(
                                     text = { Text(stringResource(R.string.menu_convert_to_m4a)) },
                                     leadingIcon = { Icon(Icons.Filled.AudioFile, null) },
                                     onClick = { menuOpen = false; onConvertToM4a() },
+                                )
+                            }
+                            if (onSendToDevice != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_send_to_device)) },
+                                    leadingIcon = { Icon(Icons.Filled.SwapHoriz, null) },
+                                    onClick = { menuOpen = false; onSendToDevice() },
                                 )
                             }
                             DropdownMenuItem(

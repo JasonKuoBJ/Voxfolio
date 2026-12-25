@@ -95,6 +95,7 @@
     <string name="row_latest_merged_badge">最新合并</string>
     <string name="err_low_storage">设备剩余存储空间不足（低于 50 MB），请清理空间后再录音。</string>
     <string name="menu_convert_to_m4a">转为 M4A</string>
+    <string name="menu_send_to_device">传到另一台设备</string>
     <string name="menu_file_details">文件详情</string>
     <string name="detail_title">文件详情</string>
     <string name="detail_filename">文件名</string>
@@ -270,4 +271,36 @@
     <string name="update_open_browser">浏览器下载</string>
     <string name="update_download_cancelled">已取消下载</string>
     <string name="update_download_failed">下载失败（网络超时或受限），可重试或改用浏览器下载：%1$s</string>
+
+    <!-- LAN Transfer -->
+    <string name="lan_title">局域网互传</string>
+    <string name="lan_tab_send">发送</string>
+    <string name="lan_tab_receive">接收</string>
+    <string name="lan_target_device">目标设备</string>
+    <string name="lan_rescan">重新扫描</string>
+    <string name="lan_no_peers_hint">正在搜索同一 Wi-Fi 下开启「接收」的声册设备… 也可直接在下方输入对方的 IP:端口。</string>
+    <string name="lan_manual_hint">如 192.168.1.105:45872</string>
+    <string name="lan_connect">连接</string>
+    <string name="lan_connecting">连接中…</string>
+    <string name="lan_invalid_address">地址格式不正确，请输入如 192.168.1.105:45872</string>
+    <string name="lan_connected_device">已连接到 %1$s</string>
+    <string name="lan_connect_failed">无法连接该设备，请确认对方已打开「接收」且在同一 Wi-Fi 下</string>
+    <string name="lan_pick_files_hint">勾选要发送的录音文件（支持多选）</string>
+    <string name="lan_selected_summary">已选 %1$d 个文件 · 共 %2$s</string>
+    <string name="lan_send_btn_ready">发送到 %1$s（%2$d 个文件）</string>
+    <string name="lan_send_btn_idle">请选择目标设备和录音文件</string>
+    <string name="lan_sending_title">正在发送（%1$d/%2$d）</string>
+    <string name="lan_send_success">已成功发送 %1$d 个文件到 %2$s</string>
+    <string name="lan_send_failed">发送失败：%1$s</string>
+    <string name="lan_send_cancelled">已取消发送</string>
+    <string name="lan_receiving_ready">等待接收 · %1$s</string>
+    <string name="lan_receiving_stopped">接收服务未启动</string>
+    <string name="lan_copy_address">复制地址</string>
+    <string name="lan_address_copied">地址已复制</string>
+    <string name="lan_no_wifi_ip">未检测到局域网 IP，请先连接 Wi-Fi</string>
+    <string name="lan_retry">重试</string>
+    <string name="lan_receive_hint">请保持此页面开启，并确保两台设备连接同一个 Wi-Fi。收到录音后将自动保存到 Recordings/每日录音 对应日期目录。</string>
+    <string name="lan_receiving_file">正在接收：%1$s</string>
+    <string name="lan_received_list_title">本次已接收（%1$d）</string>
+    <string name="lan_received_item_meta">已保存到 %1$s · %2$s</string>
 </resources>

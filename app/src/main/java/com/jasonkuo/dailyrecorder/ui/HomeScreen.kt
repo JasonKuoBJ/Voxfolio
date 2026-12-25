@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -143,6 +144,7 @@ fun HomeScreen(
     vm: AppViewModel,
     onOpenDay: (LocalDate) -> Unit,
     onOpenAll: () -> Unit,
+    onOpenTransfer: () -> Unit,
 ) {
     val context = LocalContext.current
     val days by vm.days.collectAsStateWithLifecycle()
@@ -291,6 +293,12 @@ fun HomeScreen(
                         )
                     },
                     actions = {
+                        IconButton(onClick = onOpenTransfer) {
+                            Icon(
+                                Icons.Filled.SwapHoriz,
+                                contentDescription = stringResource(R.string.lan_title),
+                            )
+                        }
                         IconButton(onClick = { showSettings = true }) {
                             Box {
                                 Icon(

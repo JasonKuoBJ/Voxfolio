@@ -132,6 +132,9 @@ class AppSettings(context: Context) {
     private val _interruptAlertFlash = MutableStateFlow(prefs.getBoolean(KEY_INTERRUPT_FLASH, true))
     val interruptAlertFlash: StateFlow<Boolean> = _interruptAlertFlash.asStateFlow()
 
+    private val _lastLanTarget = MutableStateFlow(prefs.getString(KEY_LAST_LAN_TARGET, "") ?: "")
+    val lastLanTarget: StateFlow<String> = _lastLanTarget.asStateFlow()
+
     fun setSaveFormat(format: SaveFormat) {
         prefs.edit().putString(KEY_FORMAT, format.name).apply()
         _saveFormat.value = format
@@ -176,6 +179,11 @@ class AppSettings(context: Context) {
     fun setInterruptAlertFlash(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_INTERRUPT_FLASH, enabled).apply()
         _interruptAlertFlash.value = enabled
+    }
+
+    fun setLastLanTarget(target: String) {
+        prefs.edit().putString(KEY_LAST_LAN_TARGET, target.trim()).apply()
+        _lastLanTarget.value = target.trim()
     }
 
     fun setFixedIntro(path: String?) {
@@ -302,6 +310,7 @@ class AppSettings(context: Context) {
         private const val KEY_INTERRUPT_SOUND = "interrupt_alert_sound"
         private const val KEY_INTERRUPT_VIBRATE = "interrupt_alert_vibrate"
         private const val KEY_INTERRUPT_FLASH = "interrupt_alert_flash"
+        private const val KEY_LAST_LAN_TARGET = "last_lan_target"
 
         /** 服务等非 UI 场景直接读取当前值。 */
         fun currentFormat(context: Context): SaveFormat = AppSettings(context).saveFormat.value

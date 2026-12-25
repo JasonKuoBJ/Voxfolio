@@ -75,6 +75,7 @@ fun DayScreen(
     onBack: () -> Unit,
     onTrim: (Recording) -> Unit,
     onConcat: () -> Unit,
+    onSendToDevice: () -> Unit,
 ) {
     val days by vm.days.collectAsStateWithLifecycle()
     val recordings = days.firstOrNull { it.day == day }?.recordings.orEmpty()
@@ -87,6 +88,7 @@ fun DayScreen(
         onBack = onBack,
         onTrim = onTrim,
         onConcat = onConcat,
+        onSendToDevice = onSendToDevice,
     )
 }
 
@@ -96,6 +98,7 @@ fun AllRecordingsScreen(
     onBack: () -> Unit,
     onTrim: (Recording) -> Unit,
     onConcat: () -> Unit,
+    onSendToDevice: () -> Unit,
 ) {
     val days by vm.days.collectAsStateWithLifecycle()
     val rootRecordings by vm.rootRecordings.collectAsStateWithLifecycle()
@@ -112,6 +115,7 @@ fun AllRecordingsScreen(
         onBack = onBack,
         onTrim = onTrim,
         onConcat = onConcat,
+        onSendToDevice = onSendToDevice,
     )
 }
 
@@ -132,6 +136,7 @@ private fun RecordingsListScreen(
     onBack: () -> Unit,
     onTrim: (Recording) -> Unit,
     onConcat: () -> Unit,
+    onSendToDevice: () -> Unit,
 ) {
     val context = LocalContext.current
     val playerState by vm.player.state.collectAsStateWithLifecycle()
@@ -445,6 +450,11 @@ private fun RecordingsListScreen(
                                 onDetails = { detailTarget = rec },
                                 onRename = { renameTarget = rec },
                                 onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
+                                onSendToDevice = {
+                                    vm.player.stop()
+                                    vm.setPendingLanSendPaths(listOf(rec.path))
+                                    onSendToDevice()
+                                },
                                 onShare = { vm.share(context, rec) },
                                 onDelete = { deleteTarget = rec },
                             )
@@ -483,6 +493,11 @@ private fun RecordingsListScreen(
                                 onDetails = { detailTarget = rec },
                                 onRename = { renameTarget = rec },
                                 onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
+                                onSendToDevice = {
+                                    vm.player.stop()
+                                    vm.setPendingLanSendPaths(listOf(rec.path))
+                                    onSendToDevice()
+                                },
                                 onShare = { vm.share(context, rec) },
                                 onDelete = { deleteTarget = rec },
                             )

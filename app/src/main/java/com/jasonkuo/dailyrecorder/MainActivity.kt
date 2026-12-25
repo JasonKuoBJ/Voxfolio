@@ -37,6 +37,7 @@ import com.jasonkuo.dailyrecorder.ui.AppViewModel
 import com.jasonkuo.dailyrecorder.ui.ConcatScreen
 import com.jasonkuo.dailyrecorder.ui.DayScreen
 import com.jasonkuo.dailyrecorder.ui.HomeScreen
+import com.jasonkuo.dailyrecorder.ui.LanTransferScreen
 import com.jasonkuo.dailyrecorder.ui.TrimScreen
 import com.jasonkuo.dailyrecorder.ui.theme.DailyRecorderTheme
 import java.io.File
@@ -84,6 +85,7 @@ private fun AppRoot(vm: AppViewModel) {
                 vm = vm,
                 onOpenDay = { day -> nav.navigate("day/$day") },
                 onOpenAll = { nav.navigate("all") },
+                onOpenTransfer = { nav.navigate("transfer") },
             )
         }
         composable("all") {
@@ -92,6 +94,7 @@ private fun AppRoot(vm: AppViewModel) {
                 onBack = { nav.popBackStack() },
                 onTrim = { rec -> nav.navigate("trim?path=${Uri.encode(rec.path)}") },
                 onConcat = { nav.navigate("concat") },
+                onSendToDevice = { nav.navigate("transfer") },
             )
         }
         composable(
@@ -105,7 +108,11 @@ private fun AppRoot(vm: AppViewModel) {
                 onBack = { nav.popBackStack() },
                 onTrim = { rec -> nav.navigate("trim?path=${Uri.encode(rec.path)}") },
                 onConcat = { nav.navigate("concat?day=$day") },
+                onSendToDevice = { nav.navigate("transfer") },
             )
+        }
+        composable("transfer") {
+            LanTransferScreen(vm = vm, onBack = { nav.popBackStack() })
         }
         composable(
             "trim?path={path}",
