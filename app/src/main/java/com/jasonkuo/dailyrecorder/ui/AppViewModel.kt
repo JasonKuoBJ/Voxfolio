@@ -71,6 +71,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val lastMergeTitle: StateFlow<String> = settings.lastMergeTitle
     val recentMergeTitles: StateFlow<List<String>> = settings.recentMergeTitles
     val lastMergedPath: StateFlow<String?> = settings.lastMergedPath
+    val interruptAlertSound: StateFlow<Boolean> = settings.interruptAlertSound
+    val interruptAlertVibrate: StateFlow<Boolean> = settings.interruptAlertVibrate
+    val interruptAlertFlash: StateFlow<Boolean> = settings.interruptAlertFlash
 
     private val _availableUpdate = MutableStateFlow<ReleaseInfo?>(null)
     val availableUpdate: StateFlow<ReleaseInfo?> = _availableUpdate.asStateFlow()
@@ -167,6 +170,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setOrientation(mode: AppOrientation) {
         settings.setOrientation(mode)
     }
+
+    fun setInterruptAlertSound(enabled: Boolean) = settings.setInterruptAlertSound(enabled)
+    fun setInterruptAlertVibrate(enabled: Boolean) = settings.setInterruptAlertVibrate(enabled)
+    fun setInterruptAlertFlash(enabled: Boolean) = settings.setInterruptAlertFlash(enabled)
 
     fun dismissUpdate() {
         _availableUpdate.value = null

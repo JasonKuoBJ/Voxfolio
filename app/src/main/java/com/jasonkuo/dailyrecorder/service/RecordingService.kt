@@ -326,6 +326,7 @@ class RecordingService : Service() {
                 if (interruptedByCall) {
                     val notice = getString(R.string.interrupted_too_short_msg)
                     postInterruptedNotification(notice)
+                    triggerInterruptionAlerts()
                     _state.value = RecorderState(interruptedNotice = notice)
                 } else {
                     _state.value = RecorderState(error = getString(R.string.err_recording_too_short))
@@ -359,6 +360,7 @@ class RecordingService : Service() {
             val notice = if (interruptedByCall && savedFile != null) {
                 getString(R.string.interrupted_saved_msg, savedFile!!.name).also {
                     postInterruptedNotification(it)
+                    triggerInterruptionAlerts()
                 }
             } else null
             _state.value = RecorderState(
@@ -485,6 +487,15 @@ class RecordingService : Service() {
             nm.notify(NOTIFICATION_ID, buildNotification(currentText()))
         } catch (_: SecurityException) {
         }
+    }
+
+    private fun triggerInterruptionAlerts() {
+        InterruptionAlertHelper.trigger(
+            context = applicationContext,
+            playSound = AppSettings.interruptAlertSound(this),
+            vibrate = AppSettings.interruptAlertVibrate(this),
+            flash = AppSettings.interruptAlertFlash(this),
+        )
     }
 
     private fun postInterruptedNotification(message: String) {

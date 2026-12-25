@@ -155,6 +155,9 @@ fun HomeScreen(
     val appLanguage by vm.appLanguage.collectAsStateWithLifecycle()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val orientation by vm.orientation.collectAsStateWithLifecycle()
+    val interruptAlertSound by vm.interruptAlertSound.collectAsStateWithLifecycle()
+    val interruptAlertVibrate by vm.interruptAlertVibrate.collectAsStateWithLifecycle()
+    val interruptAlertFlash by vm.interruptAlertFlash.collectAsStateWithLifecycle()
     val hasPublicStorage by vm.hasPublicStorage.collectAsStateWithLifecycle()
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
     val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
@@ -515,6 +518,9 @@ fun HomeScreen(
             currentLanguage = appLanguage,
             currentThemeMode = themeMode,
             currentOrientation = orientation,
+            interruptAlertSound = interruptAlertSound,
+            interruptAlertVibrate = interruptAlertVibrate,
+            interruptAlertFlash = interruptAlertFlash,
             currentVersion = vm.currentVersion,
             checkingUpdate = checkingUpdate,
             onSelectLanguage = { lang ->
@@ -526,6 +532,9 @@ fun HomeScreen(
             },
             onSelectThemeMode = vm::setThemeMode,
             onSelectOrientation = vm::setOrientation,
+            onToggleInterruptSound = vm::setInterruptAlertSound,
+            onToggleInterruptVibrate = vm::setInterruptAlertVibrate,
+            onToggleInterruptFlash = vm::setInterruptAlertFlash,
             onCheckUpdate = { vm.checkForUpdates(silent = false) },
             onDismiss = { showSettings = false },
         )
@@ -927,11 +936,17 @@ private fun SettingsDialog(
     currentLanguage: AppLanguage,
     currentThemeMode: AppThemeMode,
     currentOrientation: AppOrientation,
+    interruptAlertSound: Boolean,
+    interruptAlertVibrate: Boolean,
+    interruptAlertFlash: Boolean,
     currentVersion: String,
     checkingUpdate: Boolean,
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSelectOrientation: (AppOrientation) -> Unit,
+    onToggleInterruptSound: (Boolean) -> Unit,
+    onToggleInterruptVibrate: (Boolean) -> Unit,
+    onToggleInterruptFlash: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -996,6 +1011,37 @@ private fun SettingsDialog(
                         )
                     }
                 }
+                HorizontalDivider()
+                Text(
+                    stringResource(R.string.settings_interrupt_alerts),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FilterChip(
+                        selected = interruptAlertSound,
+                        onClick = { onToggleInterruptSound(!interruptAlertSound) },
+                        label = { Text(stringResource(R.string.settings_interrupt_sound), maxLines = 1) },
+                    )
+                    FilterChip(
+                        selected = interruptAlertVibrate,
+                        onClick = { onToggleInterruptVibrate(!interruptAlertVibrate) },
+                        label = { Text(stringResource(R.string.settings_interrupt_vibrate), maxLines = 1) },
+                    )
+                    FilterChip(
+                        selected = interruptAlertFlash,
+                        onClick = { onToggleInterruptFlash(!interruptAlertFlash) },
+                        label = { Text(stringResource(R.string.settings_interrupt_flash), maxLines = 1) },
+                    )
+                }
+                Text(
+                    stringResource(R.string.settings_interrupt_alerts_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 HorizontalDivider()
                 Text(
                     stringResource(R.string.settings_version),

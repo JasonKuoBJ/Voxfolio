@@ -123,6 +123,15 @@ class AppSettings(context: Context) {
     private val _preferredBtKey = MutableStateFlow(prefs.getString(KEY_PREFERRED_BT_KEY, null))
     val preferredBtKey: StateFlow<String?> = _preferredBtKey.asStateFlow()
 
+    private val _interruptAlertSound = MutableStateFlow(prefs.getBoolean(KEY_INTERRUPT_SOUND, true))
+    val interruptAlertSound: StateFlow<Boolean> = _interruptAlertSound.asStateFlow()
+
+    private val _interruptAlertVibrate = MutableStateFlow(prefs.getBoolean(KEY_INTERRUPT_VIBRATE, true))
+    val interruptAlertVibrate: StateFlow<Boolean> = _interruptAlertVibrate.asStateFlow()
+
+    private val _interruptAlertFlash = MutableStateFlow(prefs.getBoolean(KEY_INTERRUPT_FLASH, true))
+    val interruptAlertFlash: StateFlow<Boolean> = _interruptAlertFlash.asStateFlow()
+
     fun setSaveFormat(format: SaveFormat) {
         prefs.edit().putString(KEY_FORMAT, format.name).apply()
         _saveFormat.value = format
@@ -152,6 +161,21 @@ class AppSettings(context: Context) {
     fun setOrientation(mode: AppOrientation) {
         prefs.edit().putString(KEY_ORIENTATION, mode.name).apply()
         _orientation.value = mode
+    }
+
+    fun setInterruptAlertSound(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_INTERRUPT_SOUND, enabled).apply()
+        _interruptAlertSound.value = enabled
+    }
+
+    fun setInterruptAlertVibrate(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_INTERRUPT_VIBRATE, enabled).apply()
+        _interruptAlertVibrate.value = enabled
+    }
+
+    fun setInterruptAlertFlash(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_INTERRUPT_FLASH, enabled).apply()
+        _interruptAlertFlash.value = enabled
     }
 
     fun setFixedIntro(path: String?) {
@@ -275,11 +299,17 @@ class AppSettings(context: Context) {
         private const val KEY_RECENT_MERGE_TITLES = "recent_merge_titles"
         private const val KEY_LAST_MERGED_PATH = "last_merged_path"
         private const val KEY_PREFERRED_BT_KEY = "preferred_bt_key"
+        private const val KEY_INTERRUPT_SOUND = "interrupt_alert_sound"
+        private const val KEY_INTERRUPT_VIBRATE = "interrupt_alert_vibrate"
+        private const val KEY_INTERRUPT_FLASH = "interrupt_alert_flash"
 
         /** 服务等非 UI 场景直接读取当前值。 */
         fun currentFormat(context: Context): SaveFormat = AppSettings(context).saveFormat.value
         fun currentQuality(context: Context): AudioQuality = AppSettings(context).audioQuality.value
         fun currentLanguage(context: Context): AppLanguage = AppSettings(context).appLanguage.value
         fun currentOrientation(context: Context): AppOrientation = AppSettings(context).orientation.value
+        fun interruptAlertSound(context: Context): Boolean = AppSettings(context).interruptAlertSound.value
+        fun interruptAlertVibrate(context: Context): Boolean = AppSettings(context).interruptAlertVibrate.value
+        fun interruptAlertFlash(context: Context): Boolean = AppSettings(context).interruptAlertFlash.value
     }
 }
