@@ -165,6 +165,7 @@
 
     <!-- Recording Service & Notifications -->
     <string name="notif_channel_recording">录音</string>
+    <string name="notif_channel_interrupted">录音中断提醒</string>
     <string name="notif_preparing">正在准备录音…</string>
     <string name="notif_recording">录音中 · %1$s</string>
     <string name="notif_paused">已暂停 · %1$s</string>

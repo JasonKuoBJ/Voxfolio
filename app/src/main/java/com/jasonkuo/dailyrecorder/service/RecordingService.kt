@@ -8,7 +8,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -73,6 +75,7 @@ class RecordingService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "recording_active"
+        private const val CHANNEL_ID_INTERRUPTED = "recording_interrupted"
         private const val NOTIFICATION_ID = 1001
         private const val NOTIFICATION_ID_INTERRUPTED = 1002
         private const val ACTION_START = "start"
@@ -428,6 +431,27 @@ class RecordingService : Service() {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             nm.createNotificationChannel(channel)
+
+            val interruptedSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val interruptedChannel = NotificationChannel(
+                CHANNEL_ID_INTERRUPTED,
+                getString(R.string.notif_channel_interrupted),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                if (interruptedSound != null) {
+                    setSound(
+                        interruptedSound,
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                }
+                enableVibration(true)
+                setShowBadge(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            nm.createNotificationChannel(interruptedChannel)
         }
     }
 
@@ -470,7 +494,7 @@ class RecordingService : Service() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notif = NotificationCompat.Builder(this, CHANNEL_ID_INTERRUPTED)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(getString(R.string.notif_interrupted_title))
             .setContentText(message)
@@ -478,7 +502,9 @@ class RecordingService : Service() {
             .setContentIntent(openApp)
             .setAutoCancel(true)
             .setOngoing(false)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
         try {

@@ -165,6 +165,7 @@
 
     <!-- Recording Service & Notifications -->
     <string name="notif_channel_recording">Recording</string>
+    <string name="notif_channel_interrupted">Recording Interrupted Alert</string>
     <string name="notif_preparing">Preparing to record…</string>
     <string name="notif_recording">Recording · %1$s</string>
     <string name="notif_paused">Paused · %1$s</string>
