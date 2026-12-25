@@ -278,7 +278,8 @@
     <string name="lan_tab_receive">Receive</string>
     <string name="lan_target_device">Target Device</string>
     <string name="lan_rescan">Rescan</string>
-    <string name="lan_no_peers_hint">Searching for Voxfolio devices in Receive mode on the same Wi-Fi… Or enter IP:port below.</string>
+    <string name="lan_manual_toggle">Enter IP:port manually</string>
+    <string name="lan_no_peers_hint">Searching for Voxfolio devices in Receive mode on the same Wi-Fi… Or tap the keyboard icon to enter IP:port.</string>
     <string name="lan_manual_hint">e.g. 192.168.1.105:45872</string>
     <string name="lan_connect">Connect</string>
     <string name="lan_connecting">Connecting…</string>

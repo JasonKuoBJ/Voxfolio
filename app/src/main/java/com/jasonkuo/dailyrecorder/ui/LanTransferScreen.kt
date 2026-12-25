@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
@@ -120,6 +121,7 @@ fun LanTransferScreen(
     val selectedPaths = remember { mutableStateListOf<String>() }
     var chosenPeer by remember { mutableStateOf<LanPeer?>(null) }
     var manualAddress by rememberSaveable { mutableStateOf("") }
+    var showManualInput by rememberSaveable { mutableStateOf(false) }
     var verifyingManual by remember { mutableStateOf(false) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
 
@@ -217,6 +219,7 @@ fun LanTransferScreen(
                 discovering = discovering,
                 chosenPeer = chosenPeer,
                 manualAddress = manualAddress,
+                showManualInput = showManualInput,
                 verifyingManual = verifyingManual,
                 searchQuery = fileSearchQuery,
                 selectedPaths = selectedPaths,
@@ -227,6 +230,7 @@ fun LanTransferScreen(
                     vm.stopLanDiscovery()
                     vm.startLanDiscovery()
                 },
+                onToggleManualInput = { showManualInput = !showManualInput },
                 onManualAddressChange = { manualAddress = it },
                 onSearchQueryChange = { fileSearchQuery = it },
                 onConnectManual = {
@@ -239,6 +243,7 @@ fun LanTransferScreen(
                             verifyingManual = false
                             if (peer != null) {
                                 chosenPeer = peer
+                                showManualInput = false
                                 vm.setLastLanTarget("${peer.host}:${peer.port}")
                                 vm.toast(context.getString(R.string.lan_connected_device, peer.name))
                             } else {
@@ -318,6 +323,7 @@ private fun SendTabContent(
     discovering: Boolean,
     chosenPeer: LanPeer?,
     manualAddress: String,
+    showManualInput: Boolean,
     verifyingManual: Boolean,
     searchQuery: String,
     selectedPaths: List<String>,
@@ -325,6 +331,7 @@ private fun SendTabContent(
     sending: Boolean,
     onSelectPeer: (LanPeer) -> Unit,
     onRefreshDiscovery: () -> Unit,
+    onToggleManualInput: () -> Unit,
     onManualAddressChange: (String) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onConnectManual: () -> Unit,
@@ -372,7 +379,16 @@ private fun SendTabContent(
                             )
                             Spacer(Modifier.width(6.dp))
                         }
-                        IconButton(onClick = onRefreshDiscovery, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = onToggleManualInput, modifier = Modifier.size(30.dp)) {
+                            Icon(
+                                Icons.Filled.Keyboard,
+                                contentDescription = stringResource(R.string.lan_manual_toggle),
+                                tint = if (showManualInput) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(onClick = onRefreshDiscovery, modifier = Modifier.size(30.dp)) {
                             Icon(
                                 Icons.Filled.Refresh,
                                 contentDescription = stringResource(R.string.lan_rescan),
@@ -433,29 +449,31 @@ private fun SendTabContent(
                         }
                     }
 
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedTextField(
-                            value = manualAddress,
-                            onValueChange = onManualAddressChange,
-                            placeholder = { Text(stringResource(R.string.lan_manual_hint)) },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedButton(
-                            onClick = onConnectManual,
-                            enabled = manualAddress.isNotBlank() && !verifyingManual,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    if (showManualInput) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                stringResource(
-                                    if (verifyingManual) R.string.lan_connecting else R.string.lan_connect
-                                )
+                            OutlinedTextField(
+                                value = manualAddress,
+                                onValueChange = onManualAddressChange,
+                                placeholder = { Text(stringResource(R.string.lan_manual_hint)) },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                modifier = Modifier.weight(1f),
                             )
+                            OutlinedButton(
+                                onClick = onConnectManual,
+                                enabled = manualAddress.isNotBlank() && !verifyingManual,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (verifyingManual) R.string.lan_connecting else R.string.lan_connect
+                                    )
+                                )
+                            }
                         }
                     }
                 }

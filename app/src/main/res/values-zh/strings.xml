@@ -278,7 +278,8 @@
     <string name="lan_tab_receive">接收</string>
     <string name="lan_target_device">目标设备</string>
     <string name="lan_rescan">重新扫描</string>
-    <string name="lan_no_peers_hint">正在搜索同一 Wi-Fi 下开启「接收」的声册设备… 也可直接在下方输入对方的 IP:端口。</string>
+    <string name="lan_manual_toggle">手动输入地址</string>
+    <string name="lan_no_peers_hint">正在搜索同一 Wi-Fi 下开启「接收」的声册设备… 也可点右上角键盘图标手动输入 IP:端口。</string>
     <string name="lan_manual_hint">如 192.168.1.105:45872</string>
     <string name="lan_connect">连接</string>
     <string name="lan_connecting">连接中…</string>

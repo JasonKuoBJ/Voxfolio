@@ -419,104 +419,126 @@ private fun RecordingsListScreen(
                     }
                 } else if (useTwoColumns) {
                     val gridState = rememberLazyGridState()
-                    LazyVerticalGrid(
-                        state = gridState,
-                        columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScrollbar(gridState),
-                    ) {
-                        gridItems(displayedRecordings, key = { it.path }) { rec ->
-                            RecordingRow(
-                                rec = rec,
-                                player = playerState,
-                                showDate = showDateInRow,
-                                isLastMerged = rec.path == lastMergedPath,
-                                selectionMode = selectionMode,
-                                selected = rec.path in selectedPaths,
-                                horizontalPadding = 8.dp,
-                                onToggleSelect = { toggleSelect(rec.path) },
-                                onLongClick = {
-                                    vm.player.stop()
-                                    selectionMode = true
-                                    selectedPaths.clear()
-                                    selectedPaths.add(rec.path)
+                    Box(Modifier.fillMaxSize()) {
+                        LazyVerticalGrid(
+                            state = gridState,
+                            columns = GridCells.Fixed(2),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (!enableSearchAndFilter) Modifier.verticalScrollbar(gridState) else Modifier),
+                        ) {
+                            gridItems(displayedRecordings, key = { it.path }) { rec ->
+                                RecordingRow(
+                                    rec = rec,
+                                    player = playerState,
+                                    showDate = showDateInRow,
+                                    isLastMerged = rec.path == lastMergedPath,
+                                    selectionMode = selectionMode,
+                                    selected = rec.path in selectedPaths,
+                                    horizontalPadding = 8.dp,
+                                    onToggleSelect = { toggleSelect(rec.path) },
+                                    onLongClick = {
+                                        vm.player.stop()
+                                        selectionMode = true
+                                        selectedPaths.clear()
+                                        selectedPaths.add(rec.path)
+                                    },
+                                    onToggle = { vm.player.toggle(rec.file) },
+                                    onSeek = { vm.player.seekTo(it) },
+                                    onSeekBy = { vm.player.seekBy(it) },
+                                    onCycleSpeed = {
+                                        val next = when {
+                                            playerState.speed < 1.25f -> 1.5f
+                                            playerState.speed < 1.75f -> 2.0f
+                                            else -> 1.0f
+                                        }
+                                        vm.player.setSpeed(next)
+                                    },
+                                    onTrim = { vm.player.stop(); onTrim(rec) },
+                                    onDetails = { detailTarget = rec },
+                                    onRename = { renameTarget = rec },
+                                    onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
+                                    onSendToDevice = {
+                                        vm.player.stop()
+                                        vm.setPendingLanSendPaths(listOf(rec.path))
+                                        onSendToDevice()
+                                    },
+                                    onShare = { vm.share(context, rec) },
+                                    onDelete = { deleteTarget = rec },
+                                )
+                            }
+                            item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(24.dp)) }
+                        }
+                        if (enableSearchAndFilter) {
+                            FastScrollbarOverlay(
+                                gridState = gridState,
+                                itemCount = displayedRecordings.size,
+                                labelForIndex = { idx ->
+                                    displayedRecordings.getOrNull(idx)?.day?.toString().orEmpty()
                                 },
-                                onToggle = { vm.player.toggle(rec.file) },
-                                onSeek = { vm.player.seekTo(it) },
-                                onSeekBy = { vm.player.seekBy(it) },
-                                onCycleSpeed = {
-                                    val next = when {
-                                        playerState.speed < 1.25f -> 1.5f
-                                        playerState.speed < 1.75f -> 2.0f
-                                        else -> 1.0f
-                                    }
-                                    vm.player.setSpeed(next)
-                                },
-                                onTrim = { vm.player.stop(); onTrim(rec) },
-                                onDetails = { detailTarget = rec },
-                                onRename = { renameTarget = rec },
-                                onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
-                                onSendToDevice = {
-                                    vm.player.stop()
-                                    vm.setPendingLanSendPaths(listOf(rec.path))
-                                    onSendToDevice()
-                                },
-                                onShare = { vm.share(context, rec) },
-                                onDelete = { deleteTarget = rec },
                             )
                         }
-                        item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(24.dp)) }
                     }
                 } else {
                     val listState = rememberLazyListState()
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScrollbar(listState),
-                    ) {
-                        items(displayedRecordings, key = { it.path }) { rec ->
-                            RecordingRow(
-                                rec = rec,
-                                player = playerState,
-                                showDate = showDateInRow,
-                                isLastMerged = rec.path == lastMergedPath,
-                                selectionMode = selectionMode,
-                                selected = rec.path in selectedPaths,
-                                onToggleSelect = { toggleSelect(rec.path) },
-                                onLongClick = {
-                                    vm.player.stop()
-                                    selectionMode = true
-                                    selectedPaths.clear()
-                                    selectedPaths.add(rec.path)
+                    Box(Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (!enableSearchAndFilter) Modifier.verticalScrollbar(listState) else Modifier),
+                        ) {
+                            items(displayedRecordings, key = { it.path }) { rec ->
+                                RecordingRow(
+                                    rec = rec,
+                                    player = playerState,
+                                    showDate = showDateInRow,
+                                    isLastMerged = rec.path == lastMergedPath,
+                                    selectionMode = selectionMode,
+                                    selected = rec.path in selectedPaths,
+                                    onToggleSelect = { toggleSelect(rec.path) },
+                                    onLongClick = {
+                                        vm.player.stop()
+                                        selectionMode = true
+                                        selectedPaths.clear()
+                                        selectedPaths.add(rec.path)
+                                    },
+                                    onToggle = { vm.player.toggle(rec.file) },
+                                    onSeek = { vm.player.seekTo(it) },
+                                    onSeekBy = { vm.player.seekBy(it) },
+                                    onCycleSpeed = {
+                                        val next = when {
+                                            playerState.speed < 1.25f -> 1.5f
+                                            playerState.speed < 1.75f -> 2.0f
+                                            else -> 1.0f
+                                        }
+                                        vm.player.setSpeed(next)
+                                    },
+                                    onTrim = { vm.player.stop(); onTrim(rec) },
+                                    onDetails = { detailTarget = rec },
+                                    onRename = { renameTarget = rec },
+                                    onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
+                                    onSendToDevice = {
+                                        vm.player.stop()
+                                        vm.setPendingLanSendPaths(listOf(rec.path))
+                                        onSendToDevice()
+                                    },
+                                    onShare = { vm.share(context, rec) },
+                                    onDelete = { deleteTarget = rec },
+                                )
+                            }
+                            item { Spacer(Modifier.height(24.dp)) }
+                        }
+                        if (enableSearchAndFilter) {
+                            FastScrollbarOverlay(
+                                listState = listState,
+                                itemCount = displayedRecordings.size,
+                                labelForIndex = { idx ->
+                                    displayedRecordings.getOrNull(idx)?.day?.toString().orEmpty()
                                 },
-                                onToggle = { vm.player.toggle(rec.file) },
-                                onSeek = { vm.player.seekTo(it) },
-                                onSeekBy = { vm.player.seekBy(it) },
-                                onCycleSpeed = {
-                                    val next = when {
-                                        playerState.speed < 1.25f -> 1.5f
-                                        playerState.speed < 1.75f -> 2.0f
-                                        else -> 1.0f
-                                    }
-                                    vm.player.setSpeed(next)
-                                },
-                                onTrim = { vm.player.stop(); onTrim(rec) },
-                                onDetails = { detailTarget = rec },
-                                onRename = { renameTarget = rec },
-                                onConvertToM4a = if (!rec.isM4a) ({ vm.convertToM4a(rec) }) else null,
-                                onSendToDevice = {
-                                    vm.player.stop()
-                                    vm.setPendingLanSendPaths(listOf(rec.path))
-                                    onSendToDevice()
-                                },
-                                onShare = { vm.share(context, rec) },
-                                onDelete = { deleteTarget = rec },
                             )
                         }
-                        item { Spacer(Modifier.height(24.dp)) }
                     }
                 }
             }
