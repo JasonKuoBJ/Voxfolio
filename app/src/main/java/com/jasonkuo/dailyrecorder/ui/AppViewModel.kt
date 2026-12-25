@@ -78,6 +78,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _checkingUpdate = MutableStateFlow(false)
     val checkingUpdate: StateFlow<Boolean> = _checkingUpdate.asStateFlow()
 
+    private val _updateCheckMessage = MutableStateFlow<String?>(null)
+    val updateCheckMessage: StateFlow<String?> = _updateCheckMessage.asStateFlow()
+
     data class UpdateDownloadState(
         val release: ReleaseInfo,
         val progress: DownloadProgress,
@@ -169,6 +172,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _availableUpdate.value = null
     }
 
+    fun dismissUpdateCheckMessage() {
+        _updateCheckMessage.value = null
+    }
+
     fun checkForUpdates(silent: Boolean) {
         if (_checkingUpdate.value) return
         viewModelScope.launch {
@@ -180,11 +187,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (UpdateChecker.isNewer(release.versionName, currentVersion)) {
                         _availableUpdate.value = release
                     } else if (!silent) {
-                        toast(str(R.string.update_latest, currentVersion))
+                        _updateCheckMessage.value = str(R.string.update_latest, currentVersion)
                     }
                 }
                 .onFailure {
-                    if (!silent) toast(str(R.string.update_check_failed, it.message ?: ""))
+                    if (!silent) _updateCheckMessage.value = str(R.string.update_check_failed, it.message ?: "")
                 }
         }
     }

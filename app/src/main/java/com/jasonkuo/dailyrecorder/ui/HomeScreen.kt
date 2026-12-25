@@ -159,6 +159,7 @@ fun HomeScreen(
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
     val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
     val checkingUpdate by vm.checkingUpdate.collectAsStateWithLifecycle()
+    val updateCheckMessage by vm.updateCheckMessage.collectAsStateWithLifecycle()
     val updateDownload by vm.updateDownload.collectAsStateWithLifecycle()
     val snackbar = rememberMessageSnackbar(vm)
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -552,6 +553,19 @@ fun HomeScreen(
                 onDismiss = vm::dismissUpdate,
             )
         }
+    }
+
+    updateCheckMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = vm::dismissUpdateCheckMessage,
+            title = { Text(stringResource(R.string.settings_check_update)) },
+            text = { Text(msg) },
+            confirmButton = {
+                TextButton(onClick = vm::dismissUpdateCheckMessage) {
+                    Text(stringResource(R.string.common_confirm))
+                }
+            },
+        )
     }
 
     if (showNoBtDialog) {
