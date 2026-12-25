@@ -15,8 +15,10 @@ import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.M4aRecorder
 import com.jasonkuo.dailyrecorder.audio.WavFile
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 
@@ -39,6 +41,11 @@ data class Recording(
 data class DayGroup(val day: LocalDate, val recordings: List<Recording>) {
     val totalDurationMs: Long get() = recordings.sumOf { it.durationMs }
 }
+
+data class LibrarySnapshot(
+    val days: List<DayGroup>,
+    val rootRecordings: List<Recording>,
+)
 
 /**
  * 录音按天存放：
@@ -164,29 +171,51 @@ class RecordingRepository(context: Context) {
         return recovered
     }
 
-    fun loadAll(exclude: File?): List<DayGroup> {
+    fun loadAll(exclude: File?): List<DayGroup> = loadLibrary(exclude).days
+
+    /** 同时扫描按天子目录与根目录（Recordings/每日录音/）直接存放的音频文件。 */
+    fun loadLibrary(exclude: File?): LibrarySnapshot {
         val root = currentRoot()
-        val dirs = root.listFiles { f -> f.isDirectory } ?: return emptyList()
+        val children = root.listFiles() ?: return LibrarySnapshot(emptyList(), emptyList())
         val seenPaths = HashSet<String>()
-        val groups = dirs.mapNotNull { dir ->
-            val day = runCatching { LocalDate.parse(dir.name) }.getOrNull() ?: return@mapNotNull null
-            val recs = dir.listFiles { f ->
-                f.isFile && (f.extension.equals("wav", ignoreCase = true) || f.extension.equals("m4a", ignoreCase = true))
+        val zone = ZoneId.systemDefault()
+
+        val rootRecs = children
+            .filter { f ->
+                f.isFile &&
+                    (f.extension.equals("wav", ignoreCase = true) || f.extension.equals("m4a", ignoreCase = true)) &&
+                    f.absolutePath != exclude?.absolutePath
             }
-                .orEmpty()
-                .filter { it.absolutePath != exclude?.absolutePath }
-                .map { f ->
-                    seenPaths += f.absolutePath
-                    readRecording(f, day)
+            .map { f ->
+                seenPaths += f.absolutePath
+                val day = Instant.ofEpochMilli(f.lastModified()).atZone(zone).toLocalDate()
+                readRecording(f, day)
+            }
+            .sortedByDescending { it.modifiedAt }
+
+        val groups = children
+            .filter { it.isDirectory }
+            .mapNotNull { dir ->
+                val day = runCatching { LocalDate.parse(dir.name) }.getOrNull() ?: return@mapNotNull null
+                val recs = dir.listFiles { f ->
+                    f.isFile && (f.extension.equals("wav", ignoreCase = true) || f.extension.equals("m4a", ignoreCase = true))
                 }
-                .sortedWith(compareBy<Recording> { it.modifiedAt }.thenBy { it.name })
-            if (recs.isEmpty()) null else DayGroup(day, recs)
-        }.sortedByDescending { it.day }
+                    .orEmpty()
+                    .filter { it.absolutePath != exclude?.absolutePath }
+                    .map { f ->
+                        seenPaths += f.absolutePath
+                        readRecording(f, day)
+                    }
+                    .sortedWith(compareBy<Recording> { it.modifiedAt }.thenBy { it.name })
+                if (recs.isEmpty()) null else DayGroup(day, recs)
+            }
+            .sortedByDescending { it.day }
+
         // 清理已不存在文件的缓存，避免内存缓慢增长
         if (metaCache.size > seenPaths.size + 32) {
             metaCache.keys.retainAll(seenPaths)
         }
-        return groups
+        return LibrarySnapshot(days = groups, rootRecordings = rootRecs)
     }
 
     private fun readRecording(f: File, day: LocalDate): Recording {
@@ -252,7 +281,10 @@ class RecordingRepository(context: Context) {
         if (ok) {
             metaCache.remove(rec.path)
             notifyMediaScanner(rec.file)
-            rec.file.parentFile?.let { dir -> if (dir.listFiles().isNullOrEmpty()) dir.delete() }
+            val root = currentRoot()
+            rec.file.parentFile?.let { dir ->
+                if (dir != root && dir.listFiles().isNullOrEmpty()) dir.delete()
+            }
         }
         return ok
     }

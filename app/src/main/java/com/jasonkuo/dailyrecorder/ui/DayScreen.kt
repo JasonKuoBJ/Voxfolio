@@ -98,8 +98,9 @@ fun AllRecordingsScreen(
     onConcat: () -> Unit,
 ) {
     val days by vm.days.collectAsStateWithLifecycle()
-    val recordings = remember(days) {
-        days.flatMap { it.recordings }.sortedByDescending { it.modifiedAt }
+    val rootRecordings by vm.rootRecordings.collectAsStateWithLifecycle()
+    val recordings = remember(days, rootRecordings) {
+        (days.flatMap { it.recordings } + rootRecordings).sortedByDescending { it.modifiedAt }
     }
     RecordingsListScreen(
         vm = vm,

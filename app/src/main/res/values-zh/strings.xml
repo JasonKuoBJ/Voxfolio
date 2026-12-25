@@ -132,6 +132,7 @@
     <string name="concat_clear_selected">清空已选</string>
     <string name="concat_hint">依次点击要合并的录音，序号即合并顺序</string>
     <string name="concat_all_dates">所有日期</string>
+    <string name="concat_root_folder">根目录</string>
     <string name="concat_no_recordings">没有可用的录音</string>
     <string name="concat_bookends_title">固定开头 / 结尾（可选）</string>
     <string name="concat_intro">开头</string>
@@ -175,7 +176,12 @@
     <string name="err_mic_init_failed">麦克风初始化失败，请检查录音权限或是否有其它应用正在录音。</string>
     <string name="warn_bt_disconnected">蓝牙麦克风已断开，当前可能录到的是本机麦克风或静音</string>
     <string name="warn_bt_disconnected_paused">蓝牙麦克风已断开，已自动暂停录音。重连后可继续，或直接停止保存。</string>
-    <string name="warn_audio_focus_lost">音频焦点被占用（如来电），已自动暂停录音</string>
+    <string name="warn_audio_focus_lost">音频焦点被占用（如来电/微信语音），已自动停止并保存录音</string>
+    <string name="notif_interrupted_title">录音因来电/语音中断并已保存</string>
+    <string name="interrupted_dialog_title">录音已中断并保存</string>
+    <string name="interrupted_dialog_ok">知道了</string>
+    <string name="interrupted_saved_msg">录音期间检测到系统来电或微信语音，已自动停止并保存当前录音：\n%1$s</string>
+    <string name="interrupted_too_short_msg">录音期间检测到系统来电或微信语音，已自动中断（因录音过短未保存）。</string>
     <string name="err_recording_too_short">录音时间过短，未保存</string>
     <string name="err_m4a_fallback">M4A 转换失败，已保留 WAV：%1$s</string>
     <string name="err_service_start">无法启动录音服务：%1$s</string>

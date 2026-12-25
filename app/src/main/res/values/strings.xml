@@ -132,6 +132,7 @@
     <string name="concat_clear_selected">Clear</string>
     <string name="concat_hint">Tap recordings in order to set the merge sequence</string>
     <string name="concat_all_dates">All dates</string>
+    <string name="concat_root_folder">Root Folder</string>
     <string name="concat_no_recordings">No recordings available</string>
     <string name="concat_bookends_title">Fixed Intro / Outro (Optional)</string>
     <string name="concat_intro">Intro</string>
@@ -175,7 +176,12 @@
     <string name="err_mic_init_failed">Microphone initialization failed. Check permission or if another app is recording.</string>
     <string name="warn_bt_disconnected">Bluetooth mic disconnected; recording may fall back to built-in mic or silence.</string>
     <string name="warn_bt_disconnected_paused">Bluetooth mic disconnected; recording paused automatically. Reconnect to resume or tap Stop to save.</string>
-    <string name="warn_audio_focus_lost">Audio focus lost (e.g. incoming call); recording paused automatically.</string>
+    <string name="warn_audio_focus_lost">Audio focus lost (e.g. call / voice chat); recording stopped and saved.</string>
+    <string name="notif_interrupted_title">Recording interrupted &amp; saved</string>
+    <string name="interrupted_dialog_title">Recording Interrupted</string>
+    <string name="interrupted_dialog_ok">Got it</string>
+    <string name="interrupted_saved_msg">Recording was interrupted by a phone call or voice chat and automatically saved:\n%1$s</string>
+    <string name="interrupted_too_short_msg">Recording was interrupted by a phone call or voice chat (too short to save).</string>
     <string name="err_recording_too_short">Recording too short, not saved</string>
     <string name="err_m4a_fallback">M4A conversion failed, kept WAV: %1$s</string>
     <string name="err_service_start">Unable to start recording service: %1$s</string>

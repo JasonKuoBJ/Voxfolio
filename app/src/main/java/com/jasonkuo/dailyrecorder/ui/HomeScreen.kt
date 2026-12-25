@@ -121,6 +121,7 @@ import com.jasonkuo.dailyrecorder.data.AppThemeMode
 import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.MicSource
+import com.jasonkuo.dailyrecorder.data.Recording
 import com.jasonkuo.dailyrecorder.data.ReleaseInfo
 import com.jasonkuo.dailyrecorder.data.SaveFormat
 import com.jasonkuo.dailyrecorder.service.RecordingService
@@ -145,6 +146,7 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val days by vm.days.collectAsStateWithLifecycle()
+    val rootRecordings by vm.rootRecordings.collectAsStateWithLifecycle()
     val rec by vm.recorderState.collectAsStateWithLifecycle()
     val bt by vm.btState.collectAsStateWithLifecycle()
     val saveFormat by vm.saveFormat.collectAsStateWithLifecycle()
@@ -367,9 +369,13 @@ fun HomeScreen(
                             .fillMaxHeight(),
                         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
                     ) {
-                        if (days.isNotEmpty()) {
+                        if (days.isNotEmpty() || rootRecordings.isNotEmpty()) {
                             item {
-                                AllRecordingsEntryCard(days = days, onClick = onOpenAll)
+                                AllRecordingsEntryCard(
+                                    days = days,
+                                    rootRecordings = rootRecordings,
+                                    onClick = onOpenAll,
+                                )
                             }
                         }
                         item {
@@ -437,9 +443,13 @@ fun HomeScreen(
                             )
                         }
                     }
-                    if (days.isNotEmpty() && !daySelectionMode) {
+                    if ((days.isNotEmpty() || rootRecordings.isNotEmpty()) && !daySelectionMode) {
                         item {
-                            AllRecordingsEntryCard(days = days, onClick = onOpenAll)
+                            AllRecordingsEntryCard(
+                                days = days,
+                                rootRecordings = rootRecordings,
+                                onClick = onOpenAll,
+                            )
                         }
                     }
                     item {
@@ -562,12 +572,29 @@ fun HomeScreen(
             },
         )
     }
+
+    rec.interruptedNotice?.let { notice ->
+        AlertDialog(
+            onDismissRequest = { RecordingService.consumeInterruptedNotice() },
+            title = { Text(stringResource(R.string.interrupted_dialog_title)) },
+            text = { Text(notice) },
+            confirmButton = {
+                TextButton(onClick = { RecordingService.consumeInterruptedNotice() }) {
+                    Text(stringResource(R.string.interrupted_dialog_ok))
+                }
+            },
+        )
+    }
 }
 
 @Composable
-private fun AllRecordingsEntryCard(days: List<DayGroup>, onClick: () -> Unit) {
-    val totalCount = days.sumOf { it.recordings.size }
-    val totalDur = days.sumOf { it.totalDurationMs }
+private fun AllRecordingsEntryCard(
+    days: List<DayGroup>,
+    rootRecordings: List<Recording>,
+    onClick: () -> Unit,
+) {
+    val totalCount = days.sumOf { it.recordings.size } + rootRecordings.size
+    val totalDur = days.sumOf { it.totalDurationMs } + rootRecordings.sumOf { it.durationMs }
     Card(
         onClick = onClick,
         modifier = Modifier

@@ -66,6 +66,7 @@ class RecordingService : Service() {
         val warning: String? = null,
         val error: String? = null,
         val lastSaved: File? = null,
+        val interruptedNotice: String? = null,
     ) {
         val isActive: Boolean get() = status != Status.IDLE
     }
@@ -73,6 +74,7 @@ class RecordingService : Service() {
     companion object {
         private const val CHANNEL_ID = "recording_active"
         private const val NOTIFICATION_ID = 1001
+        private const val NOTIFICATION_ID_INTERRUPTED = 1002
         private const val ACTION_START = "start"
         private const val ACTION_STOP = "stop"
         private const val ACTION_PAUSE = "pause"
@@ -104,6 +106,7 @@ class RecordingService : Service() {
 
         fun consumeError() = _state.update { it.copy(error = null) }
         fun consumeLastSaved() = _state.update { it.copy(lastSaved = null) }
+        fun consumeInterruptedNotice() = _state.update { it.copy(interruptedNotice = null) }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -130,9 +133,9 @@ class RecordingService : Service() {
             gainType = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE,
             onLoss = {
                 scope.launch {
-                    if (_state.value.status == Status.RECORDING) {
-                        focusWarning = getString(R.string.warn_audio_focus_lost)
-                        setPaused(true)
+                    val st = _state.value.status
+                    if (st == Status.RECORDING || st == Status.PAUSED) {
+                        stopRecording(interruptedByCall = true)
                     }
                 }
             },
@@ -170,6 +173,7 @@ class RecordingService : Service() {
             fail(getString(R.string.err_low_storage))
             return
         }
+        runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID_INTERRUPTED) }
         _state.value = RecorderState(status = Status.PREPARING, usingBluetooth = useBluetooth)
         startJob = scope.launch {
             var deviceName: String? = null
@@ -296,7 +300,7 @@ class RecordingService : Service() {
         updateNotification()
     }
 
-    private fun stopRecording() {
+    private fun stopRecording(interruptedByCall: Boolean = false) {
         if (_state.value.status == Status.SAVING) return
         startJob?.cancel()
         tickerJob?.cancel()
@@ -316,7 +320,13 @@ class RecordingService : Service() {
                     f.delete()
                     f.parentFile?.let { dir -> if (dir.listFiles().isNullOrEmpty()) dir.delete() }
                 }
-                _state.value = RecorderState(error = getString(R.string.err_recording_too_short))
+                if (interruptedByCall) {
+                    val notice = getString(R.string.interrupted_too_short_msg)
+                    postInterruptedNotification(notice)
+                    _state.value = RecorderState(interruptedNotice = notice)
+                } else {
+                    _state.value = RecorderState(error = getString(R.string.err_recording_too_short))
+                }
                 ServiceCompat.stopForeground(this@RecordingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return@launch
@@ -343,7 +353,16 @@ class RecordingService : Service() {
                     .onFailure { encodeError = getString(R.string.err_m4a_fallback, it.message ?: "") }
             }
             savedFile?.let { repo.notifyMediaScanner(it) }
-            _state.value = RecorderState(lastSaved = savedFile, error = encodeError)
+            val notice = if (interruptedByCall && savedFile != null) {
+                getString(R.string.interrupted_saved_msg, savedFile!!.name).also {
+                    postInterruptedNotification(it)
+                }
+            } else null
+            _state.value = RecorderState(
+                lastSaved = savedFile,
+                error = encodeError,
+                interruptedNotice = notice,
+            )
             ServiceCompat.stopForeground(this@RecordingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -440,6 +459,30 @@ class RecordingService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         try {
             nm.notify(NOTIFICATION_ID, buildNotification(currentText()))
+        } catch (_: SecurityException) {
+        }
+    }
+
+    private fun postInterruptedNotification(message: String) {
+        val nm = getSystemService(NotificationManager::class.java)
+        val openApp = PendingIntent.getActivity(
+            this, 10,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(getString(R.string.notif_interrupted_title))
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentIntent(openApp)
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+        try {
+            nm.notify(NOTIFICATION_ID_INTERRUPTED, notif)
         } catch (_: SecurityException) {
         }
     }

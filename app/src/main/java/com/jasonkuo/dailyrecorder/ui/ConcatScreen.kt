@@ -97,6 +97,7 @@ private enum class PickerTarget { INTRO, OUTRO }
 @Composable
 fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
     val days by vm.days.collectAsStateWithLifecycle()
+    val rootRecordings by vm.rootRecordings.collectAsStateWithLifecycle()
     val saveFormat by vm.saveFormat.collectAsStateWithLifecycle()
     val fixedIntroPath by vm.fixedIntroPath.collectAsStateWithLifecycle()
     val fixedOutroPath by vm.fixedOutroPath.collectAsStateWithLifecycle()
@@ -112,8 +113,8 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
     var pickerTarget by remember { mutableStateOf<PickerTarget?>(null) }
     val selected = remember { mutableStateListOf<Recording>() }
 
-    val allByPath = remember(days) {
-        days.flatMap { it.recordings }.associateBy { it.path }
+    val allByPath = remember(days, rootRecordings) {
+        (days.flatMap { it.recordings } + rootRecordings).associateBy { it.path }
     }
     LaunchedEffect(Unit) {
         val preselected = vm.consumePendingConcatPaths()
@@ -127,6 +128,7 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
     val activeOutro = if (useFixedOutro) outroRec else null
 
     val visibleDays = if (showAll || initialDay == null) days else days.filter { it.day == initialDay }
+    val visibleRootRecordings = if (showAll || initialDay == null) rootRecordings else emptyList()
 
     val finalList = remember(activeIntro, activeOutro, selected.toList()) {
         buildList {
@@ -186,6 +188,32 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                     }
                 }
                 LazyColumn(Modifier.weight(1f)) {
+                    if (visibleRootRecordings.isNotEmpty()) {
+                        item(key = "header_root") {
+                            Text(
+                                stringResource(R.string.concat_root_folder),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                        items(visibleRootRecordings, key = { it.path }) { rec ->
+                            val index = selected.indexOfFirst { it.path == rec.path }
+                            ListItem(
+                                headlineContent = { Text(rec.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                supportingContent = {
+                                    Text("${formatClock(rec.modifiedAt)} · ${formatDuration(rec.durationMs)} · ${rec.formatLabel}")
+                                },
+                                leadingContent = { OrderBadge(if (index >= 0) index + 1 else null) },
+                                modifier = Modifier.clickable {
+                                    if (index >= 0) selected.removeAt(index) else selected.add(rec)
+                                },
+                            )
+                        }
+                    }
                     visibleDays.forEach { group ->
                         item(key = "header_${group.day}") {
                             Text(
@@ -212,7 +240,7 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                             )
                         }
                     }
-                    if (visibleDays.isEmpty()) {
+                    if (visibleDays.isEmpty() && visibleRootRecordings.isEmpty()) {
                         item {
                             Text(
                                 stringResource(R.string.concat_no_recordings),
@@ -315,6 +343,7 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                 else R.string.concat_pick_outro_title
             ),
             days = days,
+            rootRecordings = rootRecordings,
             currentPath = currentPath,
             onDismiss = { pickerTarget = null },
             onSelect = { path ->
@@ -420,6 +449,7 @@ private fun BookendRow(
 private fun RecordingPickerDialog(
     title: String,
     days: List<DayGroup>,
+    rootRecordings: List<Recording>,
     currentPath: String?,
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
@@ -428,10 +458,57 @@ private fun RecordingPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            if (days.isEmpty()) {
+            if (days.isEmpty() && rootRecordings.isEmpty()) {
                 Text(stringResource(R.string.concat_picker_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    if (rootRecordings.isNotEmpty()) {
+                        item(key = "pick_root") {
+                            Text(
+                                stringResource(R.string.concat_root_folder),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                            )
+                        }
+                        items(rootRecordings, key = { "pick_${it.path}" }) { rec ->
+                            val isSelected = rec.path == currentPath
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surface
+                                    )
+                                    .clickable { onSelect(rec.path) }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        rec.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    Text(
+                                        "${formatClock(rec.modifiedAt)} · ${formatDuration(rec.durationMs)} · ${rec.formatLabel}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (isSelected) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        stringResource(R.string.concat_picker_current),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
                     days.forEach { group ->
                         item(key = "pick_day_${group.day}") {
                             Text(

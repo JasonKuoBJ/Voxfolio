@@ -94,6 +94,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _days = MutableStateFlow<List<DayGroup>>(emptyList())
     val days: StateFlow<List<DayGroup>> = _days.asStateFlow()
 
+    private val _rootRecordings = MutableStateFlow<List<Recording>>(emptyList())
+    val rootRecordings: StateFlow<List<Recording>> = _rootRecordings.asStateFlow()
+
     private val _hasPublicStorage = MutableStateFlow(repo.hasPublicStorageAccess())
     val hasPublicStorage: StateFlow<Boolean> = _hasPublicStorage.asStateFlow()
 
@@ -272,7 +275,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() {
         viewModelScope.launch {
             val exclude = recorderState.value.file
-            _days.value = withContext(Dispatchers.IO) { repo.loadAll(exclude) }
+            val snapshot = withContext(Dispatchers.IO) { repo.loadLibrary(exclude) }
+            _days.value = snapshot.days
+            _rootRecordings.value = snapshot.rootRecordings
         }
     }
 
