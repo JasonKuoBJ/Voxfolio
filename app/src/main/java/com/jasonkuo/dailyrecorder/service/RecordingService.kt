@@ -493,7 +493,6 @@ class RecordingService : Service() {
         InterruptionAlertHelper.trigger(
             context = applicationContext,
             playSound = AppSettings.interruptAlertSound(this),
-            vibrate = AppSettings.interruptAlertVibrate(this),
             flash = AppSettings.interruptAlertFlash(this),
         )
     }

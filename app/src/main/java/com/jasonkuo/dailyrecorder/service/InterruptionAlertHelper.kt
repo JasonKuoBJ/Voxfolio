@@ -8,11 +8,6 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
-import android.os.Build
-import android.os.VibrationAttributes
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.sin
@@ -20,8 +15,7 @@ import kotlin.math.sin
 /**
  * 录音被来电/微信语音中断后的多通道强提醒：
  * 1. 桌面扬声器短提示音（USAGE_ALARM 绕过静音，锁定本机内置扬声器）
- * 2. 桌面三连长震（VibrationAttributes.USAGE_ALARM，静音模式下依然震动）
- * 3. 后置闪光灯快闪 3 下（余光提醒，无需相机权限）
+ * 2. 后置闪光灯快闪 3 下（余光提醒，无需相机权限）
  *
  * 在独立后台线程执行，不受 RecordingService.stopSelf() 销毁影响。
  */
@@ -31,17 +25,13 @@ object InterruptionAlertHelper {
     fun trigger(
         context: Context,
         playSound: Boolean,
-        vibrate: Boolean,
         flash: Boolean,
     ) {
-        if (!playSound && !vibrate && !flash) return
+        if (!playSound && !flash) return
         if (!active.compareAndSet(false, true)) return
         val appContext = context.applicationContext
         Thread({
             try {
-                if (vibrate) {
-                    triggerTripleVibration(appContext)
-                }
                 val flashThread = if (flash) {
                     Thread({ flashTorchThreeTimes(appContext) }, "InterruptFlash").apply {
                         isDaemon = true
@@ -58,39 +48,6 @@ object InterruptionAlertHelper {
         }, "InterruptAlert").apply {
             isDaemon = true
             start()
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun triggerTripleVibration(context: Context) {
-        runCatching {
-            val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = context.getSystemService(VibratorManager::class.java)
-                vm?.defaultVibrator ?: return
-            } else {
-                context.getSystemService(Vibrator::class.java) ?: return
-            }
-            if (!vibrator.hasVibrator()) return
-            // 三连长震：震 420ms - 停 200ms - 震 420ms - 停 200ms - 震 420ms
-            val timings = longArrayOf(0L, 420L, 200L, 420L, 200L, 420L)
-            val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255)
-            val effect = if (vibrator.hasAmplitudeControl()) {
-                VibrationEffect.createWaveform(timings, amplitudes, -1)
-            } else {
-                VibrationEffect.createWaveform(timings, -1)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val attrs = VibrationAttributes.Builder()
-                    .setUsage(VibrationAttributes.USAGE_ALARM)
-                    .build()
-                vibrator.vibrate(effect, attrs)
-            } else {
-                val attrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-                vibrator.vibrate(effect, attrs)
-            }
         }
     }
 

@@ -474,8 +474,8 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                         modifier = Modifier
                             .weight(1.25f)
                             .fillMaxHeight()
-                            .verticalScroll(leftScroll)
-                            .verticalScrollbar(leftScroll),
+                            .verticalScrollbar(leftScroll)
+                            .verticalScroll(leftScroll),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (!isLandscape) {
@@ -497,8 +497,8 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .verticalScroll(rightScroll)
-                            .verticalScrollbar(rightScroll),
+                            .verticalScrollbar(rightScroll)
+                            .verticalScroll(rightScroll),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         controlsSection()
@@ -509,8 +509,8 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(portraitScroll)
                         .verticalScrollbar(portraitScroll)
+                        .verticalScroll(portraitScroll)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

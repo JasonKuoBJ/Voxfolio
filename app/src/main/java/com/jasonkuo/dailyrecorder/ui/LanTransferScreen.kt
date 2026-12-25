@@ -613,8 +613,8 @@ private fun SendTabContent(
                     Column(
                         Modifier
                             .weight(1f)
-                            .verticalScroll(wideLeftScrollState)
-                            .verticalScrollbar(wideLeftScrollState),
+                            .verticalScrollbar(wideLeftScrollState)
+                            .verticalScroll(wideLeftScrollState),
                     ) {
                         devicePane(Modifier.fillMaxWidth())
                     }

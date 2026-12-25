@@ -160,7 +160,6 @@ fun HomeScreen(
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val orientation by vm.orientation.collectAsStateWithLifecycle()
     val interruptAlertSound by vm.interruptAlertSound.collectAsStateWithLifecycle()
-    val interruptAlertVibrate by vm.interruptAlertVibrate.collectAsStateWithLifecycle()
     val interruptAlertFlash by vm.interruptAlertFlash.collectAsStateWithLifecycle()
     val hasPublicStorage by vm.hasPublicStorage.collectAsStateWithLifecycle()
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
@@ -355,8 +354,8 @@ fun HomeScreen(
                         Modifier
                             .weight(0.46f)
                             .fillMaxHeight()
-                            .verticalScroll(leftScrollState)
                             .verticalScrollbar(leftScrollState)
+                            .verticalScroll(leftScrollState)
                             .padding(bottom = 16.dp),
                     ) {
                         if (!hasPublicStorage) {
@@ -540,7 +539,6 @@ fun HomeScreen(
             currentThemeMode = themeMode,
             currentOrientation = orientation,
             interruptAlertSound = interruptAlertSound,
-            interruptAlertVibrate = interruptAlertVibrate,
             interruptAlertFlash = interruptAlertFlash,
             currentVersion = vm.currentVersion,
             checkingUpdate = checkingUpdate,
@@ -554,7 +552,6 @@ fun HomeScreen(
             onSelectThemeMode = vm::setThemeMode,
             onSelectOrientation = vm::setOrientation,
             onToggleInterruptSound = vm::setInterruptAlertSound,
-            onToggleInterruptVibrate = vm::setInterruptAlertVibrate,
             onToggleInterruptFlash = vm::setInterruptAlertFlash,
             onCheckUpdate = { vm.checkForUpdates(silent = false) },
             onDismiss = { showSettings = false },
@@ -960,7 +957,6 @@ private fun SettingsDialog(
     currentThemeMode: AppThemeMode,
     currentOrientation: AppOrientation,
     interruptAlertSound: Boolean,
-    interruptAlertVibrate: Boolean,
     interruptAlertFlash: Boolean,
     currentVersion: String,
     checkingUpdate: Boolean,
@@ -968,7 +964,6 @@ private fun SettingsDialog(
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSelectOrientation: (AppOrientation) -> Unit,
     onToggleInterruptSound: (Boolean) -> Unit,
-    onToggleInterruptVibrate: (Boolean) -> Unit,
     onToggleInterruptFlash: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit,
@@ -987,9 +982,9 @@ private fun SettingsDialog(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 520.dp)
-                    .verticalScroll(settingsScroll)
                     .verticalScrollbar(settingsScroll)
-                    .padding(end = 6.dp),
+                    .verticalScroll(settingsScroll)
+                    .padding(end = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SettingsSectionCard(title = stringResource(R.string.settings_language)) {
@@ -1046,12 +1041,6 @@ private fun SettingsDialog(
                             selected = interruptAlertSound,
                             onClick = { onToggleInterruptSound(!interruptAlertSound) },
                             label = { Text(stringResource(R.string.settings_interrupt_sound), maxLines = 1) },
-                            colors = chipColors,
-                        )
-                        FilterChip(
-                            selected = interruptAlertVibrate,
-                            onClick = { onToggleInterruptVibrate(!interruptAlertVibrate) },
-                            label = { Text(stringResource(R.string.settings_interrupt_vibrate), maxLines = 1) },
                             colors = chipColors,
                         )
                         FilterChip(
@@ -1139,9 +1128,9 @@ private fun UpdateAvailableDialog(
             Column(
                 Modifier
                     .heightIn(max = 300.dp)
-                    .verticalScroll(notesScroll)
                     .verticalScrollbar(notesScroll)
-                    .padding(end = 6.dp),
+                    .verticalScroll(notesScroll)
+                    .padding(end = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (release.apkSize > 0) {

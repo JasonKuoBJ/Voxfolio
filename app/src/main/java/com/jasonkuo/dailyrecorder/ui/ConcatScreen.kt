@@ -788,8 +788,8 @@ private fun MergeNameDialog(
                 val dialogScroll = rememberScrollState()
                 Column(
                     Modifier
-                        .verticalScroll(dialogScroll)
                         .verticalScrollbar(dialogScroll)
+                        .verticalScroll(dialogScroll)
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

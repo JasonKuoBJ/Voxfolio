@@ -79,9 +79,11 @@ class RecordingRepository(context: Context) {
     fun dayDir(day: LocalDate): File = File(currentRoot(), day.toString()).apply { mkdirs() }
 
     fun newRecordingFile(ext: String = "wav"): File {
+        val today = LocalDate.now()
+        val date = today.format(DateTimeFormatter.ofPattern("yyyyMMdd"))
         val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
         val prefix = LocaleHelper.wrapContext(appContext).getString(R.string.default_recording_prefix)
-        return uniqueFile(dayDir(LocalDate.now()), "$prefix$time", ext)
+        return uniqueFile(dayDir(today), "${prefix}${date}_${time}", ext)
     }
 
     fun uniqueFile(dir: File, baseName: String, ext: String = "wav"): File {

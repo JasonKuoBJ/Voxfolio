@@ -244,7 +244,6 @@
     <string name="orientation_landscape">锁定横屏</string>
     <string name="settings_interrupt_alerts">来电中断提醒</string>
     <string name="settings_interrupt_sound">扬声器提示音</string>
-    <string name="settings_interrupt_vibrate">三连震动</string>
     <string name="settings_interrupt_flash">闪光灯</string>
     <string name="settings_interrupt_alerts_desc">来电或微信语音打断录音时触发（提示音走闹钟通道，静音下也会响）</string>
     <string name="all_search_hint">搜索文件名…</string>

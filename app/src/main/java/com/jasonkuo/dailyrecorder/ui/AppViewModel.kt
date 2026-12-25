@@ -76,7 +76,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val recentMergeTitles: StateFlow<List<String>> = settings.recentMergeTitles
     val lastMergedPath: StateFlow<String?> = settings.lastMergedPath
     val interruptAlertSound: StateFlow<Boolean> = settings.interruptAlertSound
-    val interruptAlertVibrate: StateFlow<Boolean> = settings.interruptAlertVibrate
     val interruptAlertFlash: StateFlow<Boolean> = settings.interruptAlertFlash
     val lastLanTarget: StateFlow<String> = settings.lastLanTarget
 
@@ -187,7 +186,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setInterruptAlertSound(enabled: Boolean) = settings.setInterruptAlertSound(enabled)
-    fun setInterruptAlertVibrate(enabled: Boolean) = settings.setInterruptAlertVibrate(enabled)
     fun setInterruptAlertFlash(enabled: Boolean) = settings.setInterruptAlertFlash(enabled)
     fun setLastLanTarget(target: String) = settings.setLastLanTarget(target)
 
