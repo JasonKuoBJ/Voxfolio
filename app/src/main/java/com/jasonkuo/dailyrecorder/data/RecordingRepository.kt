@@ -207,7 +207,7 @@ class RecordingRepository(context: Context) {
                         seenPaths += f.absolutePath
                         readRecording(f, day)
                     }
-                    .sortedWith(compareBy<Recording> { it.modifiedAt }.thenBy { it.name })
+                    .sortedWith(compareByDescending<Recording> { it.modifiedAt }.thenByDescending { it.name })
                 if (recs.isEmpty()) null else DayGroup(day, recs)
             }
             .sortedByDescending { it.day }

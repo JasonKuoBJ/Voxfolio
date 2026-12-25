@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.os.Build
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,7 @@ class AudioPlayer(
     )
 
     private val appContext = context.applicationContext
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -63,7 +65,7 @@ class AudioPlayer(
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
             FileInputStream(file).use { fis ->
@@ -76,6 +78,7 @@ class AudioPlayer(
                 stop()
                 true
             }
+            routeToSpeaker()
             focus.request()
             mp.start()
             if (currentSpeed != 1.0f) {
@@ -101,6 +104,7 @@ class AudioPlayer(
 
     fun resume() {
         val mp = player ?: return
+        routeToSpeaker()
         focus.request()
         mp.start()
         if (currentSpeed != 1.0f) {
@@ -149,6 +153,22 @@ class AudioPlayer(
 
     fun stopIf(file: File) {
         if (_state.value.file == file) stop()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun routeToSpeaker() {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.clearCommunicationDevice()
+            } else {
+                audioManager.isBluetoothScoOn = false
+                audioManager.stopBluetoothSco()
+            }
+            if (audioManager.mode != AudioManager.MODE_NORMAL) {
+                audioManager.mode = AudioManager.MODE_NORMAL
+            }
+            audioManager.isSpeakerphoneOn = true
+        }
     }
 
     private fun startTicker() {
