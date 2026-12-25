@@ -2,6 +2,7 @@ package com.jasonkuo.dailyrecorder.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
@@ -41,6 +42,7 @@ class AudioPlayer(
     private val focus = AudioFocusHelper(
         context = context,
         gainType = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+        contentType = AudioAttributes.CONTENT_TYPE_MUSIC,
         onLoss = { scope.launch { pause() } },
     )
 
@@ -60,6 +62,7 @@ class AudioPlayer(
 
     fun play(file: File, startMs: Long = 0, endMs: Long? = null) {
         stop()
+        routeToSpeaker(null)
         val mp = MediaPlayer()
         try {
             mp.setAudioAttributes(
@@ -68,19 +71,21 @@ class AudioPlayer(
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
+            applySpeakerDevice(mp)
             FileInputStream(file).use { fis ->
                 mp.setDataSource(fis.fd)
             }
             mp.prepare()
+            applySpeakerDevice(mp)
             if (startMs > 0) mp.seekTo(startMs, MediaPlayer.SEEK_CLOSEST)
             mp.setOnCompletionListener { stop() }
             mp.setOnErrorListener { _, _, _ ->
                 stop()
                 true
             }
-            routeToSpeaker()
             focus.request()
             mp.start()
+            applySpeakerDevice(mp)
             if (currentSpeed != 1.0f) {
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(currentSpeed) }
             }
@@ -104,9 +109,10 @@ class AudioPlayer(
 
     fun resume() {
         val mp = player ?: return
-        routeToSpeaker()
+        routeToSpeaker(mp)
         focus.request()
         mp.start()
+        applySpeakerDevice(mp)
         if (currentSpeed != 1.0f) {
             runCatching { mp.playbackParams = mp.playbackParams.setSpeed(currentSpeed) }
         }
@@ -156,18 +162,30 @@ class AudioPlayer(
     }
 
     @Suppress("DEPRECATION")
-    private fun routeToSpeaker() {
+    private fun routeToSpeaker(mp: MediaPlayer?) {
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 audioManager.clearCommunicationDevice()
             } else {
                 audioManager.isBluetoothScoOn = false
                 audioManager.stopBluetoothSco()
+                audioManager.isSpeakerphoneOn = true
             }
             if (audioManager.mode != AudioManager.MODE_NORMAL) {
                 audioManager.mode = AudioManager.MODE_NORMAL
             }
-            audioManager.isSpeakerphoneOn = true
+        }
+        if (mp != null) applySpeakerDevice(mp)
+    }
+
+    private fun applySpeakerDevice(mp: MediaPlayer) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        runCatching {
+            val speaker = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            if (speaker != null) {
+                mp.setPreferredDevice(speaker)
+            }
         }
     }
 

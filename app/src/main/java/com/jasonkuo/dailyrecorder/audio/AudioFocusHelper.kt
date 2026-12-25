@@ -12,6 +12,7 @@ import android.media.AudioManager
 class AudioFocusHelper(
     context: Context,
     private val gainType: Int,
+    private val contentType: Int = AudioAttributes.CONTENT_TYPE_SPEECH,
     private val onLoss: () -> Unit = {},
 ) {
     private val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -21,7 +22,7 @@ class AudioFocusHelper(
         abandon()
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .setContentType(contentType)
             .build()
         val req = AudioFocusRequest.Builder(gainType)
             .setAudioAttributes(attrs)
