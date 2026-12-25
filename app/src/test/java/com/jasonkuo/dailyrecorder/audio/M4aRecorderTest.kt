@@ -42,4 +42,28 @@ class M4aRecorderTest {
         assertEquals(8, freqIdx) // 16000 Hz
         assertEquals(1, channels)
     }
+
+    @Test
+    fun parseAdtsHeader_roundTripsBuildAdtsHeaderAndCsd0() {
+        val hdr48 = M4aRecorder.buildAdtsHeader(sampleRate = 48_000, channels = 2, payloadSize = 312)
+        val parsed48 = AacCodec.parseAdtsHeader(hdr48)!!
+        assertEquals(2, parsed48.profile)
+        assertEquals(3, parsed48.freqIdx)
+        assertEquals(48_000, parsed48.sampleRate)
+        assertEquals(2, parsed48.channels)
+        assertEquals(7, parsed48.headerSize)
+        assertEquals(312, parsed48.payloadLength)
+        val csd48 = AacCodec.buildAacCsd0(parsed48.profile, parsed48.freqIdx, parsed48.channels)
+        assertEquals(0x11, csd48[0].toInt() and 0xFF)
+        assertEquals(0x90, csd48[1].toInt() and 0xFF)
+
+        val hdr16 = M4aRecorder.buildAdtsHeader(sampleRate = 16_000, channels = 1, payloadSize = 95)
+        val parsed16 = AacCodec.parseAdtsHeader(hdr16)!!
+        assertEquals(16_000, parsed16.sampleRate)
+        assertEquals(1, parsed16.channels)
+        assertEquals(95, parsed16.payloadLength)
+        val csd16 = AacCodec.buildAacCsd0(parsed16.profile, parsed16.freqIdx, parsed16.channels)
+        assertEquals(0x14, csd16[0].toInt() and 0xFF)
+        assertEquals(0x08, csd16[1].toInt() and 0xFF)
+    }
 }

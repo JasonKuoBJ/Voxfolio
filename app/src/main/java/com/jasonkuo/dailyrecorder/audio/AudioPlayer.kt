@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.FileInputStream
 
 /** 简单的播放器封装，支持区间播放（用于剪裁试听）。必须在主线程调用。 */
 class AudioPlayer(
@@ -65,10 +66,16 @@ class AudioPlayer(
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
-            mp.setDataSource(file.absolutePath)
+            FileInputStream(file).use { fis ->
+                mp.setDataSource(fis.fd)
+            }
             mp.prepare()
             if (startMs > 0) mp.seekTo(startMs, MediaPlayer.SEEK_CLOSEST)
             mp.setOnCompletionListener { stop() }
+            mp.setOnErrorListener { _, _, _ ->
+                stop()
+                true
+            }
             focus.request()
             mp.start()
             if (currentSpeed != 1.0f) {

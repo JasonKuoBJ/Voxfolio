@@ -5,8 +5,10 @@ import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -578,61 +580,129 @@ object AacCodec {
         }
     }
 
+    internal data class AdtsHeader(
+        val profile: Int,
+        val freqIdx: Int,
+        val sampleRate: Int,
+        val channels: Int,
+        val headerSize: Int,
+        val frameLength: Int,
+    ) {
+        val payloadLength: Int get() = frameLength - headerSize
+    }
+
+    private val ADTS_SAMPLE_RATES = intArrayOf(
+        96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350
+    )
+
+    internal fun parseAdtsHeader(hdr: ByteArray, offset: Int = 0): AdtsHeader? {
+        if (hdr.size - offset < 7) return null
+        val b0 = hdr[offset].toInt() and 0xFF
+        val b1 = hdr[offset + 1].toInt() and 0xFF
+        if (b0 != 0xFF || (b1 and 0xF0) != 0xF0) return null
+        val protectionAbsent = (b1 and 0x01) == 1
+        val headerSize = if (protectionAbsent) 7 else 9
+        val b2 = hdr[offset + 2].toInt() and 0xFF
+        val b3 = hdr[offset + 3].toInt() and 0xFF
+        val b4 = hdr[offset + 4].toInt() and 0xFF
+        val b5 = hdr[offset + 5].toInt() and 0xFF
+        val profile = ((b2 ushr 6) and 0x03) + 1
+        val freqIdx = (b2 ushr 2) and 0x0F
+        val sampleRate = ADTS_SAMPLE_RATES.getOrNull(freqIdx) ?: return null
+        val channels = ((b2 and 0x01) shl 2) or ((b3 ushr 6) and 0x03)
+        if (channels <= 0 || channels > 2) return null
+        val frameLen = ((b3 and 0x03) shl 11) or (b4 shl 3) or ((b5 ushr 5) and 0x07)
+        if (frameLen < headerSize) return null
+        return AdtsHeader(
+            profile = profile,
+            freqIdx = freqIdx,
+            sampleRate = sampleRate,
+            channels = channels,
+            headerSize = headerSize,
+            frameLength = frameLen,
+        )
+    }
+
+    /** 构造标准 2 字节 MPEG-4 AAC AudioSpecificConfig（csd-0）。 */
+    internal fun buildAacCsd0(profile: Int, freqIdx: Int, chanCfg: Int): ByteArray = byteArrayOf(
+        ((profile shl 3) or (freqIdx ushr 1)).toByte(),
+        (((freqIdx and 0x01) shl 7) or (chanCfg shl 3)).toByte(),
+    )
+
+    private fun readFully(input: java.io.InputStream, dst: ByteArray, offset: Int, length: Int): Boolean {
+        var pos = offset
+        val end = offset + length
+        while (pos < end) {
+            val n = input.read(dst, pos, end - pos)
+            if (n <= 0) return false
+            pos += n
+        }
+        return true
+    }
+
     /**
-     * 将抗崩溃的 ADTS AAC 暂存流无损极速封装为标准 M4A（直接包拷贝，无需重编码）。
+     * 将抗崩溃的 ADTS AAC 暂存流无损极速封装为标准 M4A（直接解析 ADTS 帧并打包，无需重编码）：
+     * - 避免 MediaExtractor 读取 ADTS 时将 is-adts 等私有键带入 MediaMuxer 导致部分设备时长为 0 或无法播放；
+     * - 生成干净的标准 AAC-LC MP4/M4A 轨配置（含规范 2 字节 csd-0）与严格单调的帧时间戳。
      */
     fun adtsToM4a(adtsFile: File, dst: File) {
-        val extractor = MediaExtractor()
         val tmp = File(dst.parentFile, dst.name + ".part")
         var muxer: MediaMuxer? = null
         var muxerStarted = false
         try {
-            extractor.setDataSource(adtsFile.absolutePath)
-            val trackIndex = (0 until extractor.trackCount).firstOrNull {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: throw IOException("No audio track found in ADTS stream")
-            extractor.selectTrack(trackIndex)
-            val format = extractor.getTrackFormat(trackIndex)
-            val sampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                format.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
-            } else 48_000
-            val frameDurationUs = (1024L * 1_000_000L) / sampleRate
-            val maxSize = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
-                format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE).coerceAtLeast(64 * 1024)
-            } else 256 * 1024
+            BufferedInputStream(FileInputStream(adtsFile), 64 * 1024).use { input ->
+                val hdrBuf = ByteArray(7)
+                var payloadBuf = ByteArray(4096)
+                val info = MediaCodec.BufferInfo()
+                var outTrack = -1
+                var sampleRate = 0
+                var frameIndex = 0L
 
-            muxer = MediaMuxer(tmp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-            val outTrack = muxer.addTrack(format)
-            muxer.start()
-            muxerStarted = true
+                while (readFully(input, hdrBuf, 0, 7)) {
+                    val h = parseAdtsHeader(hdrBuf) ?: break
+                    // 若存在 2 字节 CRC（protection_absent == 0），跳过剩余头部字节
+                    if (h.headerSize > 7) {
+                        val extra = ByteArray(h.headerSize - 7)
+                        if (!readFully(input, extra, 0, extra.size)) break
+                    }
+                    val payloadLen = h.payloadLength
+                    if (payloadLen <= 0) continue
+                    if (payloadBuf.size < payloadLen) payloadBuf = ByteArray(payloadLen)
+                    if (!readFully(input, payloadBuf, 0, payloadLen)) break
 
-            val buf = ByteBuffer.allocate(maxSize)
-            val info = MediaCodec.BufferInfo()
-            var prevPts = -1L
-            var written = 0
+                    if (!muxerStarted) {
+                        sampleRate = h.sampleRate
+                        val csd0 = buildAacCsd0(h.profile, h.freqIdx, h.channels)
+                        val outFormat = MediaFormat.createAudioFormat(
+                            MediaFormat.MIMETYPE_AUDIO_AAC,
+                            h.sampleRate,
+                            h.channels,
+                        ).apply {
+                            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                            setByteBuffer("csd-0", ByteBuffer.wrap(csd0))
+                            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, maxOf(64 * 1024, payloadLen * 2))
+                        }
+                        muxer = MediaMuxer(tmp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                        outTrack = muxer!!.addTrack(outFormat)
+                        muxer!!.start()
+                        muxerStarted = true
+                    }
 
-            while (true) {
-                buf.clear()
-                val size = extractor.readSampleData(buf, 0)
-                if (size < 0) break
-                val rawPts = extractor.sampleTime
-                if (rawPts < 0) break
-                val pts = if (prevPts >= 0 && rawPts <= prevPts) prevPts + frameDurationUs else rawPts
-                info.offset = 0
-                info.size = size
-                info.presentationTimeUs = pts
-                info.flags = extractor.sampleFlags
-                buf.position(0)
-                buf.limit(size)
-                muxer.writeSampleData(outTrack, buf, info)
-                prevPts = pts
-                written++
-                extractor.advance()
+                    val ptsUs = (frameIndex * 1024L * 1_000_000L) / sampleRate
+                    info.offset = 0
+                    info.size = payloadLen
+                    info.presentationTimeUs = ptsUs
+                    info.flags = MediaCodec.BUFFER_FLAG_KEY_FRAME
+                    muxer!!.writeSampleData(outTrack, ByteBuffer.wrap(payloadBuf, 0, payloadLen), info)
+                    frameIndex++
+                }
+                if (frameIndex == 0L || !muxerStarted) {
+                    throw IOException("Empty or invalid ADTS stream")
+                }
             }
-            if (written == 0) throw IOException("Empty ADTS stream")
-            muxer.stop()
+            muxer!!.stop()
             muxerStarted = false
-            muxer.release()
+            muxer!!.release()
             muxer = null
             if (dst.exists()) dst.delete()
             if (!tmp.renameTo(dst)) throw IOException("Failed to write M4A file")
@@ -644,7 +714,6 @@ object AacCodec {
                 try { if (muxerStarted) it.stop() } catch (_: Exception) {}
                 it.release()
             }
-            extractor.release()
         }
     }
 
