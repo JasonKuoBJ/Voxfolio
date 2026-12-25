@@ -11,12 +11,13 @@ class LanTransferTest {
 
     @Test
     fun beaconJson_roundTripsDeviceNameAndPort() {
-        val raw = LanTransferManager.buildBeaconJson("Xiaomi Pad 6S Pro", 45872)
+        val raw = LanTransferManager.buildBeaconJson("Xiaomi Pad 6S Pro", 45872, "abcd1234")
         val peer = LanTransferManager.parseBeaconJson(raw, "192.168.1.88")
         assertNotNull(peer)
         assertEquals("Xiaomi Pad 6S Pro", peer!!.name)
         assertEquals("192.168.1.88", peer.host)
         assertEquals(45872, peer.port)
+        assertEquals("abcd1234", peer.instanceId)
     }
 
     @Test

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +51,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -184,10 +186,17 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                             selected = showAll,
                             onClick = { showAll = !showAll },
                             label = { Text(stringResource(R.string.concat_all_dates)) },
+                            colors = strongFilterChipColors(),
                         )
                     }
                 }
-                LazyColumn(Modifier.weight(1f)) {
+                val pickerListState = rememberLazyListState()
+                LazyColumn(
+                    state = pickerListState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScrollbar(pickerListState),
+                ) {
                     if (visibleRootRecordings.isNotEmpty()) {
                         item(key = "header_root") {
                             Text(
@@ -202,14 +211,18 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                         }
                         items(visibleRootRecordings, key = { it.path }) { rec ->
                             val index = selected.indexOfFirst { it.path == rec.path }
+                            val isPicked = index >= 0
                             ListItem(
+                                colors = if (isPicked) {
+                                    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
+                                } else ListItemDefaults.colors(),
                                 headlineContent = { Text(rec.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = {
                                     Text("${formatClock(rec.modifiedAt)} · ${formatDuration(rec.durationMs)} · ${rec.formatLabel}")
                                 },
-                                leadingContent = { OrderBadge(if (index >= 0) index + 1 else null) },
+                                leadingContent = { OrderBadge(if (isPicked) index + 1 else null) },
                                 modifier = Modifier.clickable {
-                                    if (index >= 0) selected.removeAt(index) else selected.add(rec)
+                                    if (isPicked) selected.removeAt(index) else selected.add(rec)
                                 },
                             )
                         }
@@ -228,14 +241,18 @@ fun ConcatScreen(vm: AppViewModel, initialDay: LocalDate?, onBack: () -> Unit) {
                         }
                         items(group.recordings, key = { it.path }) { rec ->
                             val index = selected.indexOfFirst { it.path == rec.path }
+                            val isPicked = index >= 0
                             ListItem(
+                                colors = if (isPicked) {
+                                    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
+                                } else ListItemDefaults.colors(),
                                 headlineContent = { Text(rec.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = {
                                     Text("${formatClock(rec.modifiedAt)} · ${formatDuration(rec.durationMs)} · ${rec.formatLabel}")
                                 },
-                                leadingContent = { OrderBadge(if (index >= 0) index + 1 else null) },
+                                leadingContent = { OrderBadge(if (isPicked) index + 1 else null) },
                                 modifier = Modifier.clickable {
-                                    if (index >= 0) selected.removeAt(index) else selected.add(rec)
+                                    if (isPicked) selected.removeAt(index) else selected.add(rec)
                                 },
                             )
                         }
@@ -461,7 +478,13 @@ private fun RecordingPickerDialog(
             if (days.isEmpty() && rootRecordings.isEmpty()) {
                 Text(stringResource(R.string.concat_picker_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                val dialogListState = rememberLazyListState()
+                LazyColumn(
+                    state = dialogListState,
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScrollbar(dialogListState),
+                ) {
                     if (rootRecordings.isNotEmpty()) {
                         item(key = "pick_root") {
                             Text(
@@ -622,9 +645,11 @@ private fun SelectedPanel(
                 )
             }
             if (finalList.isNotEmpty()) {
+                val selectedListState = rememberLazyListState()
                 LazyColumn(
-                    if (fillAvailableHeight) Modifier.weight(1f)
-                    else Modifier.heightIn(max = 180.dp)
+                    state = selectedListState,
+                    modifier = (if (fillAvailableHeight) Modifier.weight(1f)
+                    else Modifier.heightIn(max = 180.dp)).verticalScrollbar(selectedListState),
                 ) {
                     if (intro != null) {
                         item(key = "sel_intro") {
@@ -760,9 +785,11 @@ private fun MergeNameDialog(
                         onClick = {},
                     ),
             ) {
+                val dialogScroll = rememberScrollState()
                 Column(
                     Modifier
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(dialogScroll)
+                        .verticalScrollbar(dialogScroll)
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

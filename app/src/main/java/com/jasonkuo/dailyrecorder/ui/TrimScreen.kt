@@ -462,6 +462,8 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
             val isWide = maxWidth >= 600.dp
             if (isWide) {
                 val waveHeight = if (maxHeight < 460.dp) 136.dp else 210.dp
+                val leftScroll = rememberScrollState()
+                val rightScroll = rememberScrollState()
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
@@ -472,7 +474,8 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                         modifier = Modifier
                             .weight(1.25f)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(leftScroll)
+                            .verticalScrollbar(leftScroll),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (!isLandscape) {
@@ -494,17 +497,20 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rightScroll)
+                            .verticalScrollbar(rightScroll),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         controlsSection()
                     }
                 }
             } else {
+                val portraitScroll = rememberScrollState()
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(portraitScroll)
+                        .verticalScrollbar(portraitScroll)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,10 +35,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +55,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -81,6 +85,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -116,6 +121,7 @@ fun LanTransferScreen(
     var chosenPeer by remember { mutableStateOf<LanPeer?>(null) }
     var manualAddress by rememberSaveable { mutableStateOf("") }
     var verifyingManual by remember { mutableStateOf(false) }
+    var fileSearchQuery by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(lastLanTarget) {
         if (manualAddress.isBlank() && lastLanTarget.isNotBlank()) {
@@ -212,6 +218,7 @@ fun LanTransferScreen(
                 chosenPeer = chosenPeer,
                 manualAddress = manualAddress,
                 verifyingManual = verifyingManual,
+                searchQuery = fileSearchQuery,
                 selectedPaths = selectedPaths,
                 selectedRecordings = selectedRecordings,
                 sending = sendProgress != null,
@@ -221,6 +228,7 @@ fun LanTransferScreen(
                     vm.startLanDiscovery()
                 },
                 onManualAddressChange = { manualAddress = it },
+                onSearchQueryChange = { fileSearchQuery = it },
                 onConnectManual = {
                     val parsed = LanTransferManager.parseHostPort(manualAddress)
                     if (parsed == null) {
@@ -311,18 +319,34 @@ private fun SendTabContent(
     chosenPeer: LanPeer?,
     manualAddress: String,
     verifyingManual: Boolean,
+    searchQuery: String,
     selectedPaths: List<String>,
     selectedRecordings: List<Recording>,
     sending: Boolean,
     onSelectPeer: (LanPeer) -> Unit,
     onRefreshDiscovery: () -> Unit,
     onManualAddressChange: (String) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
     onConnectManual: () -> Unit,
     onToggleFile: (String) -> Unit,
     onClearSelection: () -> Unit,
     onSend: () -> Unit,
 ) {
     val totalSelectedBytes = selectedRecordings.sumOf { it.sizeBytes }
+    val trimmedQuery = searchQuery.trim()
+    val filteredRoot = remember(rootRecordings, trimmedQuery) {
+        if (trimmedQuery.isEmpty()) rootRecordings
+        else rootRecordings.filter { it.name.contains(trimmedQuery, ignoreCase = true) }
+    }
+    val filteredDays = remember(days, trimmedQuery) {
+        if (trimmedQuery.isEmpty()) days
+        else days.mapNotNull { g ->
+            val matched = g.recordings.filter { it.name.contains(trimmedQuery, ignoreCase = true) }
+            if (matched.isEmpty()) null else g.copy(recordings = matched)
+        }
+    }
+    val fileListState = rememberLazyListState()
+    val wideLeftScrollState = rememberScrollState()
 
     val devicePane: @Composable (Modifier) -> Unit = { mod ->
         Column(mod.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -374,11 +398,11 @@ private fun SendTabContent(
                             val selected = chosenPeer?.id == peer.id
                             Card(
                                 colors = if (selected) {
-                                    CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                                    CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f))
                                 } else {
                                     CardDefaults.cardColors()
                                 },
-                                border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                                border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSelectPeer(peer) },
@@ -441,10 +465,27 @@ private fun SendTabContent(
 
     val filePickerPane: @Composable (Modifier) -> Unit = { mod ->
         Column(mod) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.all_search_hint)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChange("") }) {
+                            Icon(Icons.Filled.Close, contentDescription = null)
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -464,8 +505,13 @@ private fun SendTabContent(
                     }
                 }
             }
-            LazyColumn(Modifier.weight(1f)) {
-                if (rootRecordings.isNotEmpty()) {
+            LazyColumn(
+                state = fileListState,
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScrollbar(fileListState),
+            ) {
+                if (filteredRoot.isNotEmpty()) {
                     item(key = "lan_header_root") {
                         Text(
                             stringResource(R.string.concat_root_folder),
@@ -477,12 +523,12 @@ private fun SendTabContent(
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
-                    items(rootRecordings, key = { "lan_${it.path}" }) { rec ->
+                    items(filteredRoot, key = { "lan_${it.path}" }) { rec ->
                         val checked = rec.path in selectedPaths
                         LanFilePickerRow(rec = rec, checked = checked, onClick = { onToggleFile(rec.path) })
                     }
                 }
-                days.forEach { group ->
+                filteredDays.forEach { group ->
                     item(key = "lan_header_${group.day}") {
                         Text(
                             formatDay(group.day),
@@ -499,10 +545,13 @@ private fun SendTabContent(
                         LanFilePickerRow(rec = rec, checked = checked, onClick = { onToggleFile(rec.path) })
                     }
                 }
-                if (days.isEmpty() && rootRecordings.isEmpty()) {
+                if (filteredDays.isEmpty() && filteredRoot.isEmpty()) {
                     item {
                         Text(
-                            stringResource(R.string.concat_no_recordings),
+                            stringResource(
+                                if (days.isEmpty() && rootRecordings.isEmpty()) R.string.concat_no_recordings
+                                else R.string.all_search_empty
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
                         )
@@ -543,7 +592,12 @@ private fun SendTabContent(
         if (isWide) {
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(0.45f).fillMaxHeight()) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .verticalScroll(wideLeftScrollState)
+                            .verticalScrollbar(wideLeftScrollState),
+                    ) {
                         devicePane(Modifier.fillMaxWidth())
                     }
                     sendButtonBar()
@@ -568,7 +622,20 @@ private fun LanFilePickerRow(
     onClick: () -> Unit,
 ) {
     ListItem(
-        headlineContent = { Text(rec.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        colors = if (checked) {
+            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
+        } else {
+            ListItemDefaults.colors()
+        },
+        headlineContent = {
+            Text(
+                rec.name,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            )
+        },
         supportingContent = {
             Text("${formatClock(rec.modifiedAt)} · ${formatDuration(rec.durationMs)} · ${formatSize(rec.sizeBytes)} · ${rec.formatLabel}")
         },
@@ -589,9 +656,11 @@ private fun ReceiveTabContent(
     val addressText = if (state.localIp != null && state.port > 0) {
         "${state.localIp}:${state.port}"
     } else null
+    val receiveListState = rememberLazyListState()
 
     LazyColumn(
-        modifier = modifier,
+        state = receiveListState,
+        modifier = modifier.verticalScrollbar(receiveListState),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

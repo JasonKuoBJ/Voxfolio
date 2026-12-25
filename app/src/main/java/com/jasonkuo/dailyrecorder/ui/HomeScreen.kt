@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,6 +109,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -346,12 +348,15 @@ fun HomeScreen(
             val isShort = maxHeight < 520.dp
 
             if (isWide && !daySelectionMode) {
+                val leftScrollState = rememberScrollState()
+                val rightListState = rememberLazyListState()
                 Row(Modifier.fillMaxSize()) {
                     Column(
                         Modifier
                             .weight(0.46f)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(leftScrollState)
+                            .verticalScrollbar(leftScrollState)
                             .padding(bottom = 16.dp),
                     ) {
                         if (!hasPublicStorage) {
@@ -376,9 +381,11 @@ fun HomeScreen(
                         )
                     }
                     LazyColumn(
+                        state = rightListState,
                         modifier = Modifier
                             .weight(0.54f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .verticalScrollbar(rightListState),
                         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
                     ) {
                         if (days.isNotEmpty() || rootRecordings.isNotEmpty()) {
@@ -429,7 +436,13 @@ fun HomeScreen(
                     }
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                val homeListState = rememberLazyListState()
+                LazyColumn(
+                    state = homeListState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScrollbar(homeListState),
+                ) {
                     if (!hasPublicStorage && !daySelectionMode) {
                         item {
                             StoragePermissionBanner(onGrant = openStorageSettings)
@@ -885,6 +898,7 @@ private fun RecorderPanel(
                                 selected = micSource == src,
                                 onClick = { onMicSourceChange(src) },
                                 label = { Text(stringResource(src.chipLabelRes), maxLines = 1) },
+                                colors = strongFilterChipColors(),
                             )
                         }
                     }
@@ -894,6 +908,7 @@ private fun RecorderPanel(
                                 selected = audioQuality == q,
                                 onClick = { onAudioQualityChange(q) },
                                 label = { Text(stringResource(q.labelRes), maxLines = 1) },
+                                colors = strongFilterChipColors(),
                             )
                         }
                     }
@@ -958,119 +973,124 @@ private fun SettingsDialog(
     onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val settingsScroll = rememberScrollState()
+    val chipColors = strongFilterChipColors()
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .widthIn(max = 520.dp),
         title = { Text(stringResource(R.string.settings_title)) },
         text = {
             Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(settingsScroll)
+                    .verticalScrollbar(settingsScroll)
+                    .padding(end = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    stringResource(R.string.settings_language),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    AppLanguage.entries.forEach { lang ->
-                        FilterChip(
-                            selected = currentLanguage == lang,
-                            onClick = { onSelectLanguage(lang) },
-                            label = { Text(stringResource(lang.labelRes), maxLines = 1) },
-                        )
+                SettingsSectionCard(title = stringResource(R.string.settings_language)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        AppLanguage.entries.forEach { lang ->
+                            FilterChip(
+                                selected = currentLanguage == lang,
+                                onClick = { onSelectLanguage(lang) },
+                                label = { Text(stringResource(lang.labelRes), maxLines = 1) },
+                                colors = chipColors,
+                            )
+                        }
                     }
                 }
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.settings_appearance),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    AppThemeMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = currentThemeMode == mode,
-                            onClick = { onSelectThemeMode(mode) },
-                            label = { Text(stringResource(mode.labelRes), maxLines = 1) },
-                        )
+                SettingsSectionCard(title = stringResource(R.string.settings_appearance)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        AppThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = currentThemeMode == mode,
+                                onClick = { onSelectThemeMode(mode) },
+                                label = { Text(stringResource(mode.labelRes), maxLines = 1) },
+                                colors = chipColors,
+                            )
+                        }
                     }
                 }
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.settings_orientation),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    AppOrientation.entries.forEach { ori ->
-                        FilterChip(
-                            selected = currentOrientation == ori,
-                            onClick = { onSelectOrientation(ori) },
-                            label = { Text(stringResource(ori.labelRes), maxLines = 1) },
-                        )
+                SettingsSectionCard(title = stringResource(R.string.settings_orientation)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        AppOrientation.entries.forEach { ori ->
+                            FilterChip(
+                                selected = currentOrientation == ori,
+                                onClick = { onSelectOrientation(ori) },
+                                label = { Text(stringResource(ori.labelRes), maxLines = 1) },
+                                colors = chipColors,
+                            )
+                        }
                     }
                 }
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.settings_interrupt_alerts),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    FilterChip(
-                        selected = interruptAlertSound,
-                        onClick = { onToggleInterruptSound(!interruptAlertSound) },
-                        label = { Text(stringResource(R.string.settings_interrupt_sound), maxLines = 1) },
-                    )
-                    FilterChip(
-                        selected = interruptAlertVibrate,
-                        onClick = { onToggleInterruptVibrate(!interruptAlertVibrate) },
-                        label = { Text(stringResource(R.string.settings_interrupt_vibrate), maxLines = 1) },
-                    )
-                    FilterChip(
-                        selected = interruptAlertFlash,
-                        onClick = { onToggleInterruptFlash(!interruptAlertFlash) },
-                        label = { Text(stringResource(R.string.settings_interrupt_flash), maxLines = 1) },
-                    )
-                }
-                Text(
-                    stringResource(R.string.settings_interrupt_alerts_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.settings_version),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    stringResource(R.string.settings_current_version, currentVersion),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                OutlinedButton(
-                    onClick = onCheckUpdate,
-                    enabled = !checkingUpdate,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                SettingsSectionCard(title = stringResource(R.string.settings_interrupt_alerts)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = interruptAlertSound,
+                            onClick = { onToggleInterruptSound(!interruptAlertSound) },
+                            label = { Text(stringResource(R.string.settings_interrupt_sound), maxLines = 1) },
+                            colors = chipColors,
+                        )
+                        FilterChip(
+                            selected = interruptAlertVibrate,
+                            onClick = { onToggleInterruptVibrate(!interruptAlertVibrate) },
+                            label = { Text(stringResource(R.string.settings_interrupt_vibrate), maxLines = 1) },
+                            colors = chipColors,
+                        )
+                        FilterChip(
+                            selected = interruptAlertFlash,
+                            onClick = { onToggleInterruptFlash(!interruptAlertFlash) },
+                            label = { Text(stringResource(R.string.settings_interrupt_flash), maxLines = 1) },
+                            colors = chipColors,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        stringResource(
-                            if (checkingUpdate) R.string.settings_checking
-                            else R.string.settings_check_update
-                        )
+                        stringResource(R.string.settings_interrupt_alerts_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                SettingsSectionCard(title = stringResource(R.string.settings_version)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_current_version, currentVersion),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        FilledTonalButton(
+                            onClick = onCheckUpdate,
+                            enabled = !checkingUpdate,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (checkingUpdate) R.string.settings_checking
+                                    else R.string.settings_check_update
+                                )
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -1078,6 +1098,30 @@ private fun SettingsDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         },
     )
+}
+
+@Composable
+private fun SettingsSectionCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            content()
+        }
+    }
 }
 
 @Composable
@@ -1091,10 +1135,13 @@ private fun UpdateAvailableDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.update_title, release.tagName)) },
         text = {
+            val notesScroll = rememberScrollState()
             Column(
                 Modifier
                     .heightIn(max = 300.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(notesScroll)
+                    .verticalScrollbar(notesScroll)
+                    .padding(end = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (release.apkSize > 0) {
@@ -1289,16 +1336,18 @@ private fun DayCard(
     Card(
         colors = when {
             selectionMode && selected -> CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
             )
             hasLastMerged -> CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
             )
             else -> CardDefaults.cardColors()
         },
-        border = if (hasLastMerged && !(selectionMode && selected)) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-        } else null,
+        border = when {
+            selectionMode && selected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            hasLastMerged -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            else -> null
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)

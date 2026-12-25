@@ -24,7 +24,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.CallMerge
@@ -366,6 +368,7 @@ private fun RecordingsListScreen(
                                         selected = formatFilter == f,
                                         onClick = { formatFilter = f },
                                         label = { Text(stringResource(f.labelRes)) },
+                                        colors = strongFilterChipColors(),
                                     )
                                 }
                             }
@@ -400,6 +403,7 @@ private fun RecordingsListScreen(
                                         selected = formatFilter == f,
                                         onClick = { formatFilter = f },
                                         label = { Text(stringResource(f.labelRes)) },
+                                        colors = strongFilterChipColors(),
                                     )
                                 }
                             }
@@ -414,10 +418,14 @@ private fun RecordingsListScreen(
                         )
                     }
                 } else if (useTwoColumns) {
+                    val gridState = rememberLazyGridState()
                     LazyVerticalGrid(
+                        state = gridState,
                         columns = GridCells.Fixed(2),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScrollbar(gridState),
                     ) {
                         gridItems(displayedRecordings, key = { it.path }) { rec ->
                             RecordingRow(
@@ -462,7 +470,13 @@ private fun RecordingsListScreen(
                         item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(24.dp)) }
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize()) {
+                    val listState = rememberLazyListState()
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScrollbar(listState),
+                    ) {
                         items(displayedRecordings, key = { it.path }) { rec ->
                             RecordingRow(
                                 rec = rec,

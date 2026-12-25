@@ -42,6 +42,7 @@ import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.time.LocalDate
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 
@@ -50,6 +51,7 @@ data class LanPeer(
     val host: String,
     val port: Int,
     val lastSeenMs: Long = System.currentTimeMillis(),
+    val instanceId: String = "",
 ) {
     val id: String get() = "$host:$port"
 }
@@ -101,6 +103,7 @@ class LanTransferManager(
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val instanceId = UUID.randomUUID().toString().take(8)
 
     private val _receiverState = MutableStateFlow(ReceiverState())
     val receiverState: StateFlow<ReceiverState> = _receiverState.asStateFlow()
@@ -165,7 +168,7 @@ class LanTransferManager(
 
         registerNsdService(deviceName, port)
         beaconJob = scope.launch {
-            val payload = buildBeaconJson(deviceName, port).toByteArray(Charsets.UTF_8)
+            val payload = buildBeaconJson(deviceName, port, instanceId).toByteArray(Charsets.UTF_8)
             var sock: DatagramSocket? = null
             try {
                 sock = DatagramSocket().apply { broadcast = true }
@@ -399,11 +402,9 @@ class LanTransferManager(
     }
 
     private fun recordPeer(peer: LanPeer) {
-        val localIp = findLocalIpv4()
-        val selfPort = _receiverState.value.port
-        if (_receiverState.value.running && localIp != null && peer.host == localIp && peer.port == selfPort) {
-            return
-        }
+        if (peer.instanceId.isNotEmpty() && peer.instanceId == instanceId) return
+        val localIps = findAllLocalIpv4s()
+        if (peer.host in localIps) return
         peerMap[peer.id] = peer.copy(lastSeenMs = System.currentTimeMillis())
         emitPeers()
     }
@@ -516,7 +517,7 @@ class LanTransferManager(
         runCatching {
             val nsd = appContext.getSystemService(NsdManager::class.java) ?: return
             val info = NsdServiceInfo().apply {
-                serviceName = "Voxfolio-$deviceName"
+                serviceName = "Voxfolio-$instanceId-$deviceName"
                 serviceType = NSD_SERVICE_TYPE
                 setPort(port)
             }
@@ -554,10 +555,16 @@ class LanTransferManager(
                                 val host = info.host?.hostAddress ?: return
                                 val port = info.port
                                 if (port <= 0) return
-                                val displayName = info.serviceName
-                                    .removePrefix("Voxfolio-")
-                                    .ifBlank { host }
-                                recordPeer(LanPeer(name = displayName, host = host, port = port))
+                                val stripped = info.serviceName.removePrefix("Voxfolio-")
+                                val peerInstanceId = if (stripped.length > 9 && stripped[8] == '-') {
+                                    stripped.substring(0, 8)
+                                } else ""
+                                val displayName = if (peerInstanceId.isNotEmpty()) {
+                                    stripped.substring(9).ifBlank { host }
+                                } else {
+                                    stripped.ifBlank { host }
+                                }
+                                recordPeer(LanPeer(name = displayName, host = host, port = port, instanceId = peerInstanceId))
                             }
                         })
                     }
@@ -604,6 +611,23 @@ class LanTransferManager(
     }
 
     // ---------------- 网络与协议工具 ----------------
+
+    private fun findAllLocalIpv4s(): Set<String> {
+        val ips = HashSet<String>()
+        ips += "127.0.0.1"
+        runCatching {
+            val ifaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            for (iface in ifaces) {
+                if (!iface.isUp) continue
+                for (addr in iface.inetAddresses.toList()) {
+                    if (addr is Inet4Address) {
+                        addr.hostAddress?.let { ips += it }
+                    }
+                }
+            }
+        }
+        return ips
+    }
 
     private fun findLocalIpv4(): String? = runCatching {
         val ifaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
@@ -663,9 +687,13 @@ class LanTransferManager(
             }
         }
 
-        internal fun buildBeaconJson(deviceName: String, port: Int): String {
+        internal fun buildBeaconJson(deviceName: String, port: Int, instanceId: String = ""): String {
             val escaped = deviceName.replace("\\", "\\\\").replace("\"", "\\\"")
-            return """{"app":"$APP_TAG","name":"$escaped","port":$port}"""
+            return if (instanceId.isNotBlank()) {
+                """{"app":"$APP_TAG","id":"$instanceId","name":"$escaped","port":$port}"""
+            } else {
+                """{"app":"$APP_TAG","name":"$escaped","port":$port}"""
+            }
         }
 
         internal fun parseBeaconJson(raw: String, senderHost: String): LanPeer? {
@@ -677,7 +705,8 @@ class LanTransferManager(
             val port = extractJsonInt(trimmed, "port") ?: return null
             if (port !in 1..65535) return null
             val name = extractJsonString(trimmed, "name")?.ifBlank { senderHost } ?: senderHost
-            return LanPeer(name = name, host = senderHost, port = port)
+            val id = extractJsonString(trimmed, "id").orEmpty()
+            return LanPeer(name = name, host = senderHost, port = port, instanceId = id)
         }
 
         internal fun parseHostPort(input: String, defaultPort: Int = DEFAULT_HTTP_PORT): Pair<String, Int>? {

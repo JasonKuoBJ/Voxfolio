@@ -115,16 +115,18 @@ fun RecordingRow(
     Card(
         colors = when {
             selectionMode && selected -> CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
             )
             isLastMerged -> CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
             )
             else -> CardDefaults.cardColors()
         },
-        border = if (isLastMerged && !(selectionMode && selected)) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-        } else null,
+        border = when {
+            selectionMode && selected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            isLastMerged -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            else -> null
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 6.dp)
