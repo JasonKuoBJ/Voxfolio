@@ -118,7 +118,7 @@ class M4aRecorder(
                 return false
             }
             if (enableVoiceEnhance) {
-                effectsHandle = VoiceEnhancer.attachSystemEffects(r.audioSessionId)
+                effectsHandle = VoiceEnhancer.attachSystemEffects(r.audioSessionId, enableAgc = inputGain == 1.0f)
                 voiceDsp = VoiceDspProcessor(sampleRate, channels)
             }
             running = true

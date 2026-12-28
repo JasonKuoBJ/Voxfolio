@@ -1,9 +1,13 @@
 package com.jasonkuo.dailyrecorder.audio
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -81,11 +85,39 @@ class BluetoothMicManager(context: Context) {
         val inputs = findBluetoothInputs()
         val list = inputs.map { info ->
             val addr = deviceAddress(info)
-            val name = info.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Bluetooth Mic"
+            val name = displayNameFor(info)
             BtMicDevice(id = info.id, name = name, address = addr)
         }
         _state.value = BtMicState(devices = list, preferredKey = preferredKey)
     }
+
+    /**
+     * 优先通过 MAC 地址反查系统蓝牙已配对设备的备注名（alias）或名称，
+     * 避免 AudioDeviceInfo.productName 返回底层芯片代号或平板型号。
+     */
+    @SuppressLint("MissingPermission")
+    fun displayNameFor(info: AudioDeviceInfo): String {
+        val addr = deviceAddress(info)
+        if (addr.isNotBlank() && hasBluetoothConnectPermission()) {
+            val matched = runCatching {
+                val bm = appContext.getSystemService(BluetoothManager::class.java)
+                bm?.adapter?.bondedDevices?.firstOrNull { it.address.equals(addr, ignoreCase = true) }
+            }.getOrNull()
+            if (matched != null) {
+                val alias = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    runCatching { matched.alias }.getOrNull()
+                } else null
+                val resolved = alias?.takeIf { it.isNotBlank() } ?: matched.name?.takeIf { it.isNotBlank() }
+                if (resolved != null) return resolved
+            }
+        }
+        return info.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Bluetooth Mic"
+    }
+
+    private fun hasBluetoothConnectPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
 
     /** 所有当前已连接的蓝牙录音输入设备（按稳定 key 去重，优先 SCO）。 */
     fun findBluetoothInputs(): List<AudioDeviceInfo> {

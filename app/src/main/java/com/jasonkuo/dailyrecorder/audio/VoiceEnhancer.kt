@@ -1,7 +1,6 @@
 package com.jasonkuo.dailyrecorder.audio
 
 import android.media.audiofx.AutomaticGainControl
-import android.media.audiofx.NoiseSuppressor
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -11,28 +10,22 @@ import kotlin.math.sqrt
 
 /**
  * 录音人声增强与降噪工具：
- * 1. 系统硬件前处理：挂载 Android 原生 NoiseSuppressor + AutomaticGainControl；
- * 2. 通用实时人声 DSP：100 Hz 高通去低频嗡声/喷麦 + 3 kHz 人声明亮度微提 + 温和底噪门限。
+ * 1. 避免叠加激进的系统通话降噪（容易在增益后产生空洞、金属味/水声）；仅在未手动增益时挂载轻量 AGC；
+ * 2. 温暖自然的播音风实时 DSP：75 Hz 低切去嗡 + 200 Hz 胸腔厚实度微补 + 2.8 kHz 清晰度轻提 + 温和底噪门限。
  */
 object VoiceEnhancer {
 
-    /** 挂载系统硬件降噪与自动增益到指定 AudioRecord 会话，返回可安全释放的句柄。 */
-    fun attachSystemEffects(audioSessionId: Int): AutoCloseable {
-        var ns: NoiseSuppressor? = null
+    /** 仅在标准增益时挂载轻量自动增益；手动增益时避免 AGC 反向拉扯底噪产生空洞感。 */
+    fun attachSystemEffects(audioSessionId: Int, enableAgc: Boolean = true): AutoCloseable {
         var agc: AutomaticGainControl? = null
-        runCatching {
-            if (NoiseSuppressor.isAvailable()) {
-                ns = NoiseSuppressor.create(audioSessionId)?.apply { enabled = true }
-            }
-        }
-        runCatching {
-            if (AutomaticGainControl.isAvailable()) {
-                agc = AutomaticGainControl.create(audioSessionId)?.apply { enabled = true }
+        if (enableAgc) {
+            runCatching {
+                if (AutomaticGainControl.isAvailable()) {
+                    agc = AutomaticGainControl.create(audioSessionId)?.apply { enabled = true }
+                }
             }
         }
         return AutoCloseable {
-            runCatching { ns?.enabled = false }
-            runCatching { ns?.release() }
             runCatching { agc?.enabled = false }
             runCatching { agc?.release() }
         }
@@ -41,25 +34,27 @@ object VoiceEnhancer {
 
 /**
  * 零分配、低延迟的实时人声 DSP 处理器（逐帧原地处理 16-bit PCM）：
- * - 二阶 Butterworth 高通滤波（100 Hz）：去除空调低频嗡声、桌面共振与喷麦气流；
- * - 峰值均衡（3000 Hz, +2.5 dB, Q=1.0）：提升朗读人声明亮度与吐字清晰度；
- * - 温和软噪声门：在人声停顿间隙平滑衰减环境底噪（最多衰减约 12 dB，不生硬截断字尾）。
+ * - 二阶 Butterworth 高通滤波（75 Hz）：滤除空调低频嗡声与桌面震动，同时完整保留人声低频厚度；
+ * - 温暖低中频微补（200 Hz, +1.8 dB, Q=0.8）：补偿增益后人声发薄、空洞的问题，让声音更饱满贴耳；
+ * - 柔和人声清晰度（2800 Hz, +1.5 dB, Q=0.9）：适度提升吐字清晰度而不发刺；
+ * - 轻柔底噪门限：停顿间隙最多平滑压低约 6 dB，自然无抽吸感。
  */
 class VoiceDspProcessor(
     sampleRate: Int,
     private val channels: Int,
 ) {
     private val ch = channels.coerceIn(1, 2)
-    private val hpf = Array(ch) { Biquad.highPass(sampleRate, cutoffHz = 100.0) }
+    private val hpf = Array(ch) { Biquad.highPass(sampleRate, cutoffHz = 75.0) }
+    private val warmthEq = Array(ch) { Biquad.peakingEq(sampleRate, centerHz = 200.0, q = 0.8, gainDb = 1.8) }
     private val presenceEq = if (sampleRate >= 12_000) {
-        Array(ch) { Biquad.peakingEq(sampleRate, centerHz = 3000.0, q = 1.0, gainDb = 2.5) }
+        Array(ch) { Biquad.peakingEq(sampleRate, centerHz = 2800.0, q = 0.9, gainDb = 1.5) }
     } else null
 
-    // 温和噪声门参数：阈值约 -44 dBFS，静音底噪压低至 0.25（约 -12 dB）
-    private val gateThreshold = 0.0065f
-    private val gateFloor = 0.25f
+    // 轻柔底噪门限：阈值约 -48 dBFS，停顿底噪最多衰减至 0.50（约 -6 dB），避免空洞抽吸
+    private val gateThreshold = 0.0040f
+    private val gateFloor = 0.50f
     private val attackCoeff = exp(-1.0 / (sampleRate * 0.010)).toFloat()
-    private val releaseCoeff = exp(-1.0 / (sampleRate * 0.180)).toFloat()
+    private val releaseCoeff = exp(-1.0 / (sampleRate * 0.220)).toFloat()
     private var env = 0f
     private var gateGain = 1f
 
@@ -67,15 +62,13 @@ class VoiceDspProcessor(
         val n = count.coerceAtMost(samples.size)
         if (n <= 0) return
 
-        // 先计算当前块的滤波后电平，平滑更新软噪声门增益
-        var sumSq = 0.0
         var i = 0
         while (i < n) {
             val c = i % ch
             var x = samples[i].toDouble() / 32768.0
             x = hpf[c].process(x)
+            x = warmthEq[c].process(x)
             presenceEq?.let { x = it[c].process(x) }
-            sumSq += x * x
 
             val absX = if (x < 0.0) -x.toFloat() else x.toFloat()
             env = if (absX > env) {
@@ -92,7 +85,7 @@ class VoiceDspProcessor(
             gateGain = if (targetGate > gateGain) {
                 0.85f * gateGain + 0.15f * targetGate
             } else {
-                0.995f * gateGain + 0.005f * targetGate
+                0.996f * gateGain + 0.004f * targetGate
             }
 
             val out = (x * gateGain * 32767.0).toInt()

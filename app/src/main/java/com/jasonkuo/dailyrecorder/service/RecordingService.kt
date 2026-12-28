@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaRecorder
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
@@ -187,7 +188,7 @@ class RecordingService : Service() {
                     fail(getString(R.string.err_bt_switch_failed))
                     return@launch
                 }
-                deviceName = input.productName?.toString()
+                deviceName = bt.displayNameFor(input)
                 input
             } else null
 
@@ -200,6 +201,12 @@ class RecordingService : Service() {
                 AppSettings.currentPhoneGain(this@RecordingService).linearGain
             }
             val voiceEnhance = AppSettings.currentVoiceEnhance(this@RecordingService)
+            // 蓝牙录音使用 VOICE_COMMUNICATION 配合 setCommunicationDevice，防止部分平板回落到本机麦克风
+            val audioSource = if (useBluetooth) {
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION
+            } else {
+                MediaRecorder.AudioSource.MIC
+            }
             val rates = if (useBluetooth) intArrayOf(16000, 8000, 48000) else intArrayOf(48000, 44100, 16000)
             val preferStereo = !useBluetooth && quality.stereo
 
@@ -215,6 +222,7 @@ class RecordingService : Service() {
                     candidateRates = rates,
                     preferStereo = preferStereo,
                     bitrateProvider = { sr, ch -> quality.bitrateFor(sr, ch) },
+                    audioSource = audioSource,
                     inputGain = inputGain,
                     enableVoiceEnhance = voiceEnhance,
                 )
@@ -242,6 +250,7 @@ class RecordingService : Service() {
                     device,
                     rates,
                     preferStereo = preferStereo,
+                    audioSource = audioSource,
                     inputGain = inputGain,
                     enableVoiceEnhance = voiceEnhance,
                 )
