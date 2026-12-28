@@ -119,7 +119,7 @@ class AudioPlayer(
             val enhancer = loudnessEnhancer ?: LoudnessEnhancer(mp.audioSessionId).also {
                 loudnessEnhancer = it
             }
-            enhancer.setTargetGain((gainDb * 100f).toInt().coerceIn(0, 2400))
+            enhancer.setTargetGain((gainDb * 100f).toInt().coerceIn(0, 3000))
             enhancer.enabled = true
         }
     }

@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -421,7 +422,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
-                    listOf(0, 3, 6, 9, 12, 15).forEach { db ->
+                    listOf(0, 6, 12, 16, 20, 24).forEach { db ->
                         FilterChip(
                             selected = gainDb == db,
                             onClick = {
@@ -435,6 +436,40 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                                 )
                             },
                             colors = chipColors,
+                        )
+                    }
+                }
+            }
+
+            if (previewing && endMs > startMs) {
+                var previewDrag by remember { mutableStateOf<Float?>(null) }
+                val segLen = (endMs - startMs).coerceAtLeast(1L)
+                val liveFraction = ((playerState.positionMs - startMs).toFloat() / segLen.toFloat()).coerceIn(0f, 1f)
+                val sliderFraction = previewDrag ?: liveFraction
+                val shownMs = startMs + (sliderFraction * segLen).toLong()
+                Column(Modifier.fillMaxWidth()) {
+                    Slider(
+                        value = sliderFraction,
+                        onValueChange = { previewDrag = it },
+                        onValueChangeFinished = {
+                            previewDrag?.let { f ->
+                                val target = (startMs + (f * segLen).toLong()).coerceIn(startMs, endMs)
+                                vm.player.seekTo(target)
+                            }
+                            previewDrag = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            formatPrecise(shownMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            formatPrecise(endMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
