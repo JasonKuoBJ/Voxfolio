@@ -218,6 +218,7 @@ class RecordingService : Service() {
                     useBluetooth = useBluetooth,
                     inputGain = inputGain,
                     enableVoiceEnhance = voiceEnhance,
+                    reroute = { bt.rerouteBlocking(btDeviceId, btDeviceKey) },
                 )
                 val ok = try {
                     withContext(Dispatchers.IO) { m4aRec.start() }
@@ -246,6 +247,7 @@ class RecordingService : Service() {
                     useBluetooth = useBluetooth,
                     inputGain = inputGain,
                     enableVoiceEnhance = voiceEnhance,
+                    reroute = { bt.rerouteBlocking(btDeviceId, btDeviceKey) },
                 )
                 val ok = try {
                     withContext(Dispatchers.IO) { wavRec.start() }
@@ -263,13 +265,23 @@ class RecordingService : Service() {
             recorder = activeRecorder
             directM4a = usedDirectM4a
             acquireWakeLock()
+            // 如实显示实际收音设备：系统最终没有路由到蓝牙麦克风时，不再显示蓝牙耳机名称
+            val actuallyBluetooth = !useBluetooth || activeRecorder.routedToBluetooth != false
+            if (!actuallyBluetooth) {
+                focusWarning = getString(R.string.warn_bt_fallback_builtin)
+            }
             _state.value = RecorderState(
                 status = Status.RECORDING,
                 file = activeFile,
-                usingBluetooth = useBluetooth,
-                deviceName = deviceName ?: getString(if (useBluetooth) R.string.mic_bluetooth else R.string.mic_phone),
+                usingBluetooth = useBluetooth && actuallyBluetooth,
+                deviceName = if (!actuallyBluetooth) {
+                    getString(R.string.mic_phone)
+                } else {
+                    deviceName ?: getString(if (useBluetooth) R.string.mic_bluetooth else R.string.mic_phone)
+                },
                 sampleRate = activeRecorder.sampleRate,
                 channels = activeRecorder.channels,
+                warning = focusWarning,
             )
             updateNotification()
             startTicker(activeRecorder, useBluetooth, btDeviceId, btDeviceKey)

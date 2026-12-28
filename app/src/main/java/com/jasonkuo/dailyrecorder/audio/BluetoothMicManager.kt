@@ -367,6 +367,24 @@ class BluetoothMicManager(context: Context) {
         }
     }
 
+    /**
+     * 阻塞式重建蓝牙通信链路（仅供录音线程在发现路由未生效时调用）：
+     * 先断开再重新建立，部分平板 HAL 需要这样才能把输入切到 SCO。
+     */
+    @Suppress("DEPRECATION")
+    fun rerouteBlocking(preferredId: Int?, preferredKey: String?) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.clearCommunicationDevice()
+            } else {
+                audioManager.isBluetoothScoOn = false
+                audioManager.stopBluetoothSco()
+            }
+        }
+        Thread.sleep(400)
+        kotlinx.coroutines.runBlocking { routeToBluetooth(preferredId, preferredKey) }
+    }
+
     @Suppress("DEPRECATION")
     fun releaseRoute() {
         if (!routed) return

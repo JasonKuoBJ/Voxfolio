@@ -43,6 +43,7 @@ class M4aRecorder(
     private val useBluetooth: Boolean = false,
     private val inputGain: Float = 1.0f,
     private val enableVoiceEnhance: Boolean = true,
+    private val reroute: (() -> Unit)? = null,
 ) : AudioRecorder {
 
     override var sampleRate: Int = 0
@@ -84,6 +85,7 @@ class M4aRecorder(
             preferStereo = preferStereo,
             useBluetooth = useBluetooth,
             btInputDevice = preferredDevice,
+            reroute = reroute,
         ) ?: return false
         val r = opened.record
         record = r
