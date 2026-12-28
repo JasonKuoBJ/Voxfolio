@@ -185,6 +185,7 @@
     <string name="err_mic_init_failed">Microphone initialization failed. Check permission or if another app is recording.</string>
     <string name="warn_bt_disconnected">Bluetooth mic disconnected; recording may fall back to built-in mic or silence.</string>
     <string name="warn_bt_disconnected_paused">Bluetooth mic disconnected; recording paused automatically. Reconnect to resume or tap Stop to save.</string>
+    <string name="warn_bt_fallback_builtin">System did not route to Bluetooth mic; currently recording from built-in mic.</string>
     <string name="warn_audio_focus_lost">Audio focus lost (e.g. call / voice chat); recording stopped and saved.</string>
     <string name="notif_interrupted_title">Recording interrupted &amp; saved</string>
     <string name="interrupted_dialog_title">Recording Interrupted</string>

@@ -5,6 +5,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -42,6 +43,14 @@ class WavRecorder(
 
     override val durationMs: Long
         get() = if (sampleRate == 0) 0 else dataBytes * 1000 / (sampleRate * 2L * channels)
+
+    override val routedToBluetooth: Boolean?
+        get() {
+            val dev = runCatching { record?.routedDevice }.getOrNull() ?: return null
+            val t = dev.type
+            return t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && t == AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
 
     @SuppressLint("MissingPermission")
     override fun start(): Boolean {

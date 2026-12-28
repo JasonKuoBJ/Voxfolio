@@ -185,6 +185,7 @@
     <string name="err_mic_init_failed">麦克风初始化失败，请检查录音权限或是否有其它应用正在录音。</string>
     <string name="warn_bt_disconnected">蓝牙麦克风已断开，当前可能录到的是本机麦克风或静音</string>
     <string name="warn_bt_disconnected_paused">蓝牙麦克风已断开，已自动暂停录音。重连后可继续，或直接停止保存。</string>
+    <string name="warn_bt_fallback_builtin">系统未能切到蓝牙麦克风，当前实际在使用本机麦克风录音</string>
     <string name="warn_audio_focus_lost">音频焦点被占用（如来电/微信语音），已自动停止并保存录音</string>
     <string name="notif_interrupted_title">录音因来电/语音中断并已保存</string>
     <string name="interrupted_dialog_title">录音已中断并保存</string>

@@ -285,6 +285,13 @@ class BluetoothMicManager(context: Context) {
             ?: info.id.toString()
 
     /**
+     * Android 11 及以下部分高通/联想平板的 SCO 输入端口为无 MAC 的虚拟占位端口，
+     * 强行调用 setPreferredDevice 反而会干扰 startBluetoothSco 路由。
+     */
+    fun shouldSetPreferredDevice(info: AudioDeviceInfo): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || deviceAddress(info).isNotBlank()
+
+    /**
      * 把通话/录音通路切到指定蓝牙麦克风。成功返回 true。
      * Android 12+ 使用 setCommunicationDevice（支持精准路由到指定蓝牙设备），旧版本使用 startBluetoothSco。
      */
@@ -343,12 +350,17 @@ class BluetoothMicManager(context: Context) {
             ContextCompat.RECEIVER_EXPORTED,
         )
         return try {
+            audioManager.isSpeakerphoneOn = false
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
             audioManager.startBluetoothSco()
             audioManager.isBluetoothScoOn = true
             routed = true
             val ok = withTimeoutOrNull(6_000) { connected.await() } ?: false
-            if (ok) delay(350)
+            if (ok) {
+                audioManager.isSpeakerphoneOn = false
+                audioManager.isBluetoothScoOn = true
+                delay(350)
+            }
             ok
         } finally {
             appContext.unregisterReceiver(receiver)

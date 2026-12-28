@@ -8,6 +8,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaRecorder
+import android.os.Build
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -21,6 +22,8 @@ interface AudioRecorder {
     var paused: Boolean
     val level: Float
     val durationMs: Long
+    /** 实测当前 AudioRecord 路由到的设备是否为蓝牙麦克风；无法判断时返回 null。 */
+    val routedToBluetooth: Boolean?
     fun start(): Boolean
     fun stop(): File
 }
@@ -65,6 +68,14 @@ class M4aRecorder(
 
     override val durationMs: Long
         get() = if (sampleRate == 0) 0 else totalFrames * 1000L / sampleRate
+
+    override val routedToBluetooth: Boolean?
+        get() {
+            val dev = runCatching { record?.routedDevice }.getOrNull() ?: return null
+            val t = dev.type
+            return t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && t == AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
 
     @SuppressLint("MissingPermission")
     override fun start(): Boolean {

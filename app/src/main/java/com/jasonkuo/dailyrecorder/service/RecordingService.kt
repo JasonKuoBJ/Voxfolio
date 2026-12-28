@@ -214,11 +214,15 @@ class RecordingService : Service() {
             var activeRecorder: AudioRecorder? = null
             var usedDirectM4a = false
 
+            val preferredInput = if (useBluetooth && device != null && bt.shouldSetPreferredDevice(device)) {
+                device
+            } else null
+
             if (saveFormat == SaveFormat.M4A) {
                 val m4aFile = repo.newRecordingFile("m4a")
                 val m4aRec = M4aRecorder(
                     file = m4aFile,
-                    preferredDevice = device,
+                    preferredDevice = preferredInput,
                     candidateRates = rates,
                     preferStereo = preferStereo,
                     bitrateProvider = { sr, ch -> quality.bitrateFor(sr, ch) },
@@ -247,7 +251,7 @@ class RecordingService : Service() {
             if (activeRecorder == null) {
                 val wavRec = WavRecorder(
                     activeFile,
-                    device,
+                    preferredInput,
                     rates,
                     preferStereo = preferStereo,
                     audioSource = audioSource,
@@ -301,6 +305,11 @@ class RecordingService : Service() {
                         }
                     } else if (focusWarning == getString(R.string.warn_bt_disconnected_paused)) {
                         focusWarning = null
+                    }
+                }
+                if (useBluetooth && tick == 8 && _state.value.status == Status.RECORDING) {
+                    if (r.routedToBluetooth == false && focusWarning == null) {
+                        focusWarning = getString(R.string.warn_bt_fallback_builtin)
                     }
                 }
                 val w = focusWarning
