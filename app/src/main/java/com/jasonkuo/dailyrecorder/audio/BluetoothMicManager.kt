@@ -2,6 +2,7 @@ package com.jasonkuo.dailyrecorder.audio
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothManager
@@ -80,10 +81,21 @@ class BluetoothMicManager(context: Context) {
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = refresh()
     }
 
+    private val btStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refresh()
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun startMonitoring() {
         if (!monitoring) {
             audioManager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
+            val filter = IntentFilter().apply {
+                addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            }
+            ContextCompat.registerReceiver(appContext, btStateReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
             monitoring = true
         }
         if (headsetProxy == null && hasBluetoothConnectPermission()) {
@@ -98,6 +110,7 @@ class BluetoothMicManager(context: Context) {
     fun stopMonitoring() {
         if (monitoring) {
             audioManager.unregisterAudioDeviceCallback(deviceCallback)
+            runCatching { appContext.unregisterReceiver(btStateReceiver) }
             monitoring = false
         }
         headsetProxy?.let { proxy ->
@@ -150,18 +163,10 @@ class BluetoothMicManager(context: Context) {
             }
         }
 
-        // 兜底：从蓝牙输出设备（SCO / BLE / A2DP）读取真实名称或 MAC 地址
+        // 兜底：仅从支持麦克风通话的蓝牙输出设备（SCO / BLE Headset）读取名称，绝不回落到仅播放媒体的 A2DP
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            .filter {
-                isBluetoothType(it.type) || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
-            }
-            .sortedBy {
-                when {
-                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> 0
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET -> 1
-                    else -> 2
-                }
-            }
+            .filter { isBluetoothType(it.type) }
+            .sortedBy { if (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) 0 else 1 }
         for (out in outputs) {
             val outAddr = deviceAddress(out)
             if (outAddr.isNotBlank()) {
@@ -210,8 +215,32 @@ class BluetoothMicManager(context: Context) {
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) ==
             PackageManager.PERMISSION_GRANTED
 
+    /**
+     * 检查当前是否真正连接了支持麦克风的蓝牙通道（HFP / SCO 或 BLE Headset）：
+     * - 过滤掉仅支持媒体播放（A2DP）的音箱/耳机，以及部分 Android 11 平板 HAL 静态占位但未实际连接的 SCO 虚拟端口。
+     */
+    @SuppressLint("MissingPermission")
+    private fun hasActiveBluetoothMicChannel(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val hasCommBt = audioManager.availableCommunicationDevices.any { isBluetoothType(it.type) }
+            if (!hasCommBt) return false
+            return true
+        }
+        // Android 8–11：必须系统支持 SCO 录音且 HFP (BluetoothProfile.HEADSET) 已处于连接状态
+        if (!audioManager.isBluetoothScoAvailableOffCall) return false
+        if (!hasBluetoothConnectPermission()) return false
+        val proxyConnected = runCatching { headsetProxy?.connectedDevices?.isNotEmpty() == true }.getOrDefault(false)
+        if (proxyConnected) return true
+        val adapter = runCatching { appContext.getSystemService(BluetoothManager::class.java)?.adapter }.getOrNull()
+        val hfpState = runCatching {
+            adapter?.getProfileConnectionState(BluetoothProfile.HEADSET)
+        }.getOrNull()
+        return hfpState == BluetoothProfile.STATE_CONNECTED
+    }
+
     /** 所有当前已连接的蓝牙录音输入设备（按稳定 key 去重，优先 SCO）。 */
     fun findBluetoothInputs(): List<AudioDeviceInfo> {
+        if (!hasActiveBluetoothMicChannel()) return emptyList()
         val raw = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
             .filter { isBluetoothType(it.type) }
             .sortedBy { if (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) 0 else 1 }
@@ -318,7 +347,9 @@ class BluetoothMicManager(context: Context) {
             audioManager.startBluetoothSco()
             audioManager.isBluetoothScoOn = true
             routed = true
-            withTimeoutOrNull(6_000) { connected.await() } ?: false
+            val ok = withTimeoutOrNull(6_000) { connected.await() } ?: false
+            if (ok) delay(350)
+            ok
         } finally {
             appContext.unregisterReceiver(receiver)
         }
