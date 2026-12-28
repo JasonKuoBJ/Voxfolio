@@ -125,6 +125,7 @@ import com.jasonkuo.dailyrecorder.data.AudioQuality
 import com.jasonkuo.dailyrecorder.data.BtGainLevel
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.MicSource
+import com.jasonkuo.dailyrecorder.data.PlaybackOutput
 import com.jasonkuo.dailyrecorder.data.Recording
 import com.jasonkuo.dailyrecorder.data.ReleaseInfo
 import com.jasonkuo.dailyrecorder.data.SaveFormat
@@ -156,6 +157,7 @@ fun HomeScreen(
     val bt by vm.btState.collectAsStateWithLifecycle()
     val saveFormat by vm.saveFormat.collectAsStateWithLifecycle()
     val micSource by vm.micSource.collectAsStateWithLifecycle()
+    val playbackOutput by vm.playbackOutput.collectAsStateWithLifecycle()
     val audioQuality by vm.audioQuality.collectAsStateWithLifecycle()
     val btGain by vm.btGain.collectAsStateWithLifecycle()
     val phoneGain by vm.phoneGain.collectAsStateWithLifecycle()
@@ -342,7 +344,7 @@ fun HomeScreen(
             when (micSource) {
                 MicSource.PHONE -> requestStart(false)
                 MicSource.BLUETOOTH -> {
-                    if (bt.available) requestStart(true) else showNoBtDialog = true
+                    if (bt.available || bt.probing) requestStart(true) else showNoBtDialog = true
                 }
             }
         }
@@ -370,6 +372,8 @@ fun HomeScreen(
                             bt = bt,
                             micSource = micSource,
                             onMicSourceChange = vm::setMicSource,
+                            playbackOutput = playbackOutput,
+                            onPlaybackOutputChange = vm::setPlaybackOutput,
                             audioQuality = audioQuality,
                             onAudioQualityChange = vm::setAudioQuality,
                             btGain = if (micSource == MicSource.BLUETOOTH) btGain else phoneGain,
@@ -462,6 +466,8 @@ fun HomeScreen(
                                 bt = bt,
                                 micSource = micSource,
                                 onMicSourceChange = vm::setMicSource,
+                                playbackOutput = playbackOutput,
+                                onPlaybackOutputChange = vm::setPlaybackOutput,
                                 audioQuality = audioQuality,
                                 onAudioQualityChange = vm::setAudioQuality,
                                 btGain = if (micSource == MicSource.BLUETOOTH) btGain else phoneGain,
@@ -550,6 +556,7 @@ fun HomeScreen(
             currentLanguage = appLanguage,
             currentThemeMode = themeMode,
             currentOrientation = orientation,
+            playbackOutput = playbackOutput,
             voiceEnhance = voiceEnhance,
             interruptAlertSound = interruptAlertSound,
             interruptAlertFlash = interruptAlertFlash,
@@ -564,6 +571,7 @@ fun HomeScreen(
             },
             onSelectThemeMode = vm::setThemeMode,
             onSelectOrientation = vm::setOrientation,
+            onSelectPlaybackOutput = vm::setPlaybackOutput,
             onToggleVoiceEnhance = vm::setVoiceEnhance,
             onToggleInterruptSound = vm::setInterruptAlertSound,
             onToggleInterruptFlash = vm::setInterruptAlertFlash,
@@ -726,6 +734,8 @@ private fun RecorderPanel(
     bt: BtMicState,
     micSource: MicSource,
     onMicSourceChange: (MicSource) -> Unit,
+    playbackOutput: PlaybackOutput,
+    onPlaybackOutputChange: (PlaybackOutput) -> Unit,
     audioQuality: AudioQuality,
     onAudioQualityChange: (AudioQuality) -> Unit,
     btGain: BtGainLevel,
@@ -757,22 +767,31 @@ private fun RecorderPanel(
                     .fillMaxWidth()
                     .clickable(enabled = canSwitchBt) { btMenuOpen = true },
             ) {
-                Icon(
-                    when {
-                        rec.isActive && rec.usingBluetooth -> Icons.Filled.BluetoothConnected
-                        micSource == MicSource.PHONE && !rec.isActive -> Icons.Filled.Mic
-                        bt.available -> Icons.Filled.Bluetooth
-                        else -> Icons.Filled.BluetoothDisabled
-                    },
-                    contentDescription = null,
-                    tint = if (micSource == MicSource.PHONE || bt.available) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outline,
-                )
+                val isProbingBt = micSource == MicSource.BLUETOOTH && !rec.isActive && bt.probing && !bt.available
+                if (isProbingBt) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        when {
+                            rec.isActive && rec.usingBluetooth -> Icons.Filled.BluetoothConnected
+                            micSource == MicSource.PHONE && !rec.isActive -> Icons.Filled.Mic
+                            bt.available -> Icons.Filled.Bluetooth
+                            else -> Icons.Filled.BluetoothDisabled
+                        },
+                        contentDescription = null,
+                        tint = if (micSource == MicSource.PHONE || bt.available) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline,
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
                             micSource == MicSource.PHONE && !rec.isActive -> stringResource(R.string.home_mic_phone_title)
+                            isProbingBt -> stringResource(R.string.home_mic_bt_probing)
                             bt.available -> (bt.deviceName ?: stringResource(R.string.home_mic_bt_default))
                             else -> stringResource(R.string.home_mic_bt_disconnected)
                         },
@@ -787,6 +806,7 @@ private fun RecorderPanel(
                                     if (bt.available) R.string.home_mic_phone_desc_bt_connected
                                     else R.string.home_mic_phone_desc
                                 )
+                            isProbingBt -> stringResource(R.string.home_mic_bt_probing_desc)
                             canSwitchBt -> stringResource(R.string.home_mic_bt_multi_desc, bt.devices.size)
                             bt.available -> stringResource(R.string.home_mic_bt_connected_desc)
                             else -> stringResource(R.string.home_mic_bt_disconnected_desc)
@@ -795,7 +815,7 @@ private fun RecorderPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (micSource == MicSource.BLUETOOTH && !bt.available && !rec.isActive) {
+                if (micSource == MicSource.BLUETOOTH && !bt.available && !isProbingBt && !rec.isActive) {
                     TextButton(onClick = onOpenBtSettings) { Text(stringResource(R.string.home_connect_btn)) }
                 } else if (canSwitchBt) {
                     Box {
@@ -915,6 +935,16 @@ private fun RecorderPanel(
                             )
                         }
                     }
+                    OptionRow(label = stringResource(R.string.home_label_playback_output)) {
+                        PlaybackOutput.entries.forEach { out ->
+                            FilterChip(
+                                selected = playbackOutput == out,
+                                onClick = { onPlaybackOutputChange(out) },
+                                label = { Text(stringResource(out.chipLabelRes), maxLines = 1) },
+                                colors = strongFilterChipColors(),
+                            )
+                        }
+                    }
                     OptionRow(label = stringResource(R.string.home_label_channel_mode)) {
                         AudioQuality.entries.forEach { q ->
                             FilterChip(
@@ -982,6 +1012,7 @@ private fun SettingsDialog(
     currentLanguage: AppLanguage,
     currentThemeMode: AppThemeMode,
     currentOrientation: AppOrientation,
+    playbackOutput: PlaybackOutput,
     voiceEnhance: Boolean,
     interruptAlertSound: Boolean,
     interruptAlertFlash: Boolean,
@@ -990,6 +1021,7 @@ private fun SettingsDialog(
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSelectOrientation: (AppOrientation) -> Unit,
+    onSelectPlaybackOutput: (PlaybackOutput) -> Unit,
     onToggleVoiceEnhance: (Boolean) -> Unit,
     onToggleInterruptSound: (Boolean) -> Unit,
     onToggleInterruptFlash: (Boolean) -> Unit,
@@ -1059,6 +1091,26 @@ private fun SettingsDialog(
                             )
                         }
                     }
+                }
+                SettingsSectionCard(title = stringResource(R.string.settings_playback_output)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        PlaybackOutput.entries.forEach { out ->
+                            FilterChip(
+                                selected = playbackOutput == out,
+                                onClick = { onSelectPlaybackOutput(out) },
+                                label = { Text(stringResource(out.labelRes), maxLines = 1) },
+                                colors = chipColors,
+                            )
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.settings_playback_output_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 SettingsSectionCard(title = stringResource(R.string.settings_recording_audio)) {
                     FilterChip(

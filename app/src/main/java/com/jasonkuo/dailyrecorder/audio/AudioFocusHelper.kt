@@ -13,18 +13,23 @@ class AudioFocusHelper(
     context: Context,
     private val gainType: Int,
     private val contentType: Int = AudioAttributes.CONTENT_TYPE_SPEECH,
+    private val usage: Int = AudioAttributes.USAGE_MEDIA,
     private val onLoss: () -> Unit = {},
 ) {
     private val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var activeRequest: AudioFocusRequest? = null
 
-    fun request(): Boolean {
+    fun request(
+        usageOverride: Int = usage,
+        gainTypeOverride: Int = gainType,
+        contentTypeOverride: Int = contentType,
+    ): Boolean {
         abandon()
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(contentType)
+            .setUsage(usageOverride)
+            .setContentType(contentTypeOverride)
             .build()
-        val req = AudioFocusRequest.Builder(gainType)
+        val req = AudioFocusRequest.Builder(gainTypeOverride)
             .setAudioAttributes(attrs)
             .setOnAudioFocusChangeListener { change ->
                 if (change == AudioManager.AUDIOFOCUS_LOSS ||

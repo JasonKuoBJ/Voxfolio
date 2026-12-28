@@ -35,6 +35,11 @@ enum class MicSource(@StringRes val labelRes: Int, @StringRes val chipLabelRes: 
     PHONE(R.string.mic_phone, R.string.mic_chip_phone),
 }
 
+enum class PlaybackOutput(@StringRes val labelRes: Int, @StringRes val chipLabelRes: Int) {
+    SPEAKER(R.string.playback_output_speaker, R.string.playback_chip_speaker),
+    BLUETOOTH(R.string.playback_output_bluetooth, R.string.playback_chip_bluetooth),
+}
+
 enum class BtGainLevel(val db: Int, val linearGain: Float, @StringRes val labelRes: Int) {
     NORMAL(0, 1.0f, R.string.gain_0db),
     BOOST_6(6, 2.0f, R.string.gain_6db),
@@ -90,6 +95,9 @@ class AppSettings(context: Context) {
 
     private val _micSource = MutableStateFlow(readMicSource())
     val micSource: StateFlow<MicSource> = _micSource.asStateFlow()
+
+    private val _playbackOutput = MutableStateFlow(readPlaybackOutput())
+    val playbackOutput: StateFlow<PlaybackOutput> = _playbackOutput.asStateFlow()
 
     private val _audioQuality = MutableStateFlow(readAudioQuality())
     val audioQuality: StateFlow<AudioQuality> = _audioQuality.asStateFlow()
@@ -156,6 +164,18 @@ class AppSettings(context: Context) {
     fun setMicSource(source: MicSource) {
         prefs.edit().putString(KEY_MIC_SOURCE, source.name).apply()
         _micSource.value = source
+    }
+
+    fun setPlaybackOutput(output: PlaybackOutput) {
+        prefs.edit().putString(KEY_PLAYBACK_OUTPUT, output.name).apply()
+        _playbackOutput.value = output
+    }
+
+    fun readSpeakerSwVolumeStep(): Int =
+        prefs.getInt(KEY_SPEAKER_SW_VOL_STEP, 12).coerceIn(0, 15)
+
+    fun setSpeakerSwVolumeStep(step: Int) {
+        prefs.edit().putInt(KEY_SPEAKER_SW_VOL_STEP, step.coerceIn(0, 15)).apply()
     }
 
     fun setAudioQuality(quality: AudioQuality) {
@@ -289,6 +309,10 @@ class AppSettings(context: Context) {
         runCatching { MicSource.valueOf(prefs.getString(KEY_MIC_SOURCE, MicSource.BLUETOOTH.name)!!) }
             .getOrDefault(MicSource.BLUETOOTH)
 
+    private fun readPlaybackOutput(): PlaybackOutput =
+        runCatching { PlaybackOutput.valueOf(prefs.getString(KEY_PLAYBACK_OUTPUT, PlaybackOutput.SPEAKER.name)!!) }
+            .getOrDefault(PlaybackOutput.SPEAKER)
+
     private fun readAudioQuality(): AudioQuality =
         runCatching { AudioQuality.valueOf(prefs.getString(KEY_QUALITY, AudioQuality.MONO.name)!!) }
             .getOrDefault(AudioQuality.MONO)
@@ -325,6 +349,8 @@ class AppSettings(context: Context) {
     companion object {
         private const val KEY_FORMAT = "save_format"
         private const val KEY_MIC_SOURCE = "mic_source"
+        private const val KEY_PLAYBACK_OUTPUT = "playback_output"
+        private const val KEY_SPEAKER_SW_VOL_STEP = "speaker_sw_vol_step"
         private const val KEY_QUALITY = "audio_quality"
         private const val KEY_BT_GAIN = "bt_mic_gain"
         private const val KEY_PHONE_GAIN = "phone_mic_gain"

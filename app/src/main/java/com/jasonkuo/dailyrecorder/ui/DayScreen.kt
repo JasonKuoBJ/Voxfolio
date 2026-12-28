@@ -30,11 +30,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.CallMerge
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -67,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jasonkuo.dailyrecorder.R
+import com.jasonkuo.dailyrecorder.data.PlaybackOutput
 import com.jasonkuo.dailyrecorder.data.Recording
 import java.time.LocalDate
 
@@ -142,8 +148,10 @@ private fun RecordingsListScreen(
 ) {
     val context = LocalContext.current
     val playerState by vm.player.state.collectAsStateWithLifecycle()
+    val playbackOutput by vm.playbackOutput.collectAsStateWithLifecycle()
     val lastMergedPath by vm.lastMergedPath.collectAsStateWithLifecycle()
     val snackbar = rememberMessageSnackbar(vm)
+    var outputMenuOpen by remember { mutableStateOf(false) }
 
     var detailTarget by remember { mutableStateOf<Recording?>(null) }
     var renameTarget by remember { mutableStateOf<Recording?>(null) }
@@ -280,6 +288,46 @@ private fun RecordingsListScreen(
                         }
                     },
                     actions = {
+                        Box {
+                            IconButton(onClick = { outputMenuOpen = true }) {
+                                Icon(
+                                    imageVector = if (playbackOutput == PlaybackOutput.BLUETOOTH) {
+                                        Icons.Filled.Bluetooth
+                                    } else {
+                                        Icons.AutoMirrored.Filled.VolumeUp
+                                    },
+                                    contentDescription = stringResource(R.string.settings_playback_output),
+                                    tint = if (playbackOutput == PlaybackOutput.BLUETOOTH) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = outputMenuOpen,
+                                onDismissRequest = { outputMenuOpen = false },
+                            ) {
+                                PlaybackOutput.entries.forEach { out ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(out.labelRes)) },
+                                        leadingIcon = {
+                                            if (playbackOutput == out) {
+                                                Icon(
+                                                    Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            outputMenuOpen = false
+                                            vm.setPlaybackOutput(out)
+                                        },
+                                    )
+                                }
+                            }
+                        }
                         if (recordings.isNotEmpty()) {
                             TextButton(
                                 onClick = {
@@ -455,6 +503,8 @@ private fun RecordingsListScreen(
                                         }
                                         vm.player.setSpeed(next)
                                     },
+                                    playbackOutput = playbackOutput,
+                                    onTogglePlaybackOutput = vm::togglePlaybackOutput,
                                     onTrim = { vm.player.stop(); onTrim(rec) },
                                     onDetails = { detailTarget = rec },
                                     onRename = { renameTarget = rec },
@@ -515,6 +565,8 @@ private fun RecordingsListScreen(
                                         }
                                         vm.player.setSpeed(next)
                                     },
+                                    playbackOutput = playbackOutput,
+                                    onTogglePlaybackOutput = vm::togglePlaybackOutput,
                                     onTrim = { vm.player.stop(); onTrim(rec) },
                                     onDetails = { detailTarget = rec },
                                     onRename = { renameTarget = rec },

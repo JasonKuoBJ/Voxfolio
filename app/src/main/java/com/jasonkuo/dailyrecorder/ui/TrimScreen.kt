@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.ZoomIn
@@ -87,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.WavFile
+import com.jasonkuo.dailyrecorder.data.PlaybackOutput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -105,6 +108,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
     val context = LocalContext.current
     val snackbar = rememberMessageSnackbar(vm)
     val playerState by vm.player.state.collectAsStateWithLifecycle()
+    val playbackOutput by vm.playbackOutput.collectAsStateWithLifecycle()
 
     var loadingMeta by remember { mutableStateOf(true) }
     var duration by remember { mutableStateOf(0L) }
@@ -477,7 +481,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilledTonalButton(
@@ -488,8 +492,36 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(if (previewing) Icons.Filled.Stop else Icons.Filled.PlayArrow, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (previewing) R.string.trim_preview_stop else R.string.trim_preview_start))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(if (previewing) R.string.trim_preview_stop else R.string.trim_preview_start),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val outputIcon = if (playbackOutput == PlaybackOutput.BLUETOOTH) {
+                    Icons.Filled.Bluetooth
+                } else {
+                    Icons.AutoMirrored.Filled.VolumeUp
+                }
+                if (playbackOutput == PlaybackOutput.BLUETOOTH) {
+                    FilledTonalButton(
+                        onClick = vm::togglePlaybackOutput,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    ) {
+                        Icon(outputIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(playbackOutput.chipLabelRes), maxLines = 1)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = vm::togglePlaybackOutput,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    ) {
+                        Icon(outputIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(playbackOutput.chipLabelRes), maxLines = 1)
+                    }
                 }
                 val speedLabel = if (playerState.speed == 1.0f || playerState.speed == 2.0f) {
                     "${playerState.speed.toInt()}.0×"
@@ -507,14 +539,14 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 if (playerState.speed != 1.0f) {
                     FilledTonalButton(
                         onClick = cycleSpeed,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Text(speedLabel)
                     }
                 } else {
                     OutlinedButton(
                         onClick = cycleSpeed,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Text(speedLabel)
                     }

@@ -29,6 +29,11 @@
     <string name="mic_phone">本机麦克风</string>
     <string name="mic_chip_bluetooth">蓝牙</string>
     <string name="mic_chip_phone">本机</string>
+    <string name="playback_output_speaker">本机扬声器</string>
+    <string name="playback_output_bluetooth">蓝牙音频设备</string>
+    <string name="playback_chip_speaker">扬声器</string>
+    <string name="playback_chip_bluetooth">蓝牙</string>
+    <string name="playback_speaker_volume_fmt">扬声器音量 %1$d%%</string>
     <string name="quality_mono">单声道</string>
     <string name="quality_stereo">双声道</string>
     <string name="quality_mono_summary_m4a">单声道 M4A · 本机 48 kHz（约 1.0 MB/分），蓝牙 16 kHz（约 0.5 MB/分）</string>
@@ -53,10 +58,12 @@
     <string name="home_mic_phone_desc_bt_connected">已手动切换为本机麦克风（蓝牙设备已连接）</string>
     <string name="home_mic_phone_desc">使用本机内置麦克风录音</string>
     <string name="home_mic_bt_default">蓝牙麦克风</string>
-    <string name="home_mic_bt_disconnected">未连接蓝牙麦克风</string>
-    <string name="home_mic_bt_connected_desc">已连接蓝牙音频输入设备</string>
-    <string name="home_mic_bt_multi_desc">已连接 %1$d 个蓝牙麦克风，点击切换</string>
-    <string name="home_mic_bt_disconnected_desc">请在系统蓝牙中连接任意蓝牙麦克风</string>
+    <string name="home_mic_bt_probing">正在检测蓝牙麦克风…</string>
+    <string name="home_mic_bt_probing_desc">正在验证该蓝牙设备的麦克风通道是否可用</string>
+    <string name="home_mic_bt_disconnected">未连接可用的蓝牙麦克风</string>
+    <string name="home_mic_bt_connected_desc">已连接可用的蓝牙麦克风输入设备</string>
+    <string name="home_mic_bt_multi_desc">已连接 %1$d 个可用蓝牙麦克风，点击切换</string>
+    <string name="home_mic_bt_disconnected_desc">请在系统蓝牙中连接支持麦克风收音的蓝牙设备</string>
     <string name="home_connect_btn">去连接</string>
     <string name="home_switch_bt_btn">切换</string>
     <string name="home_status_ready">就绪 · %1$s · %2$s · %3$s</string>
@@ -66,6 +73,7 @@
     <string name="home_status_paused">已暂停</string>
     <string name="home_status_saving_m4a">正在保存为 M4A…</string>
     <string name="home_label_mic_source">音源</string>
+    <string name="home_label_playback_output">播放</string>
     <string name="home_label_channel_mode">声道</string>
     <string name="home_label_bt_gain">增益</string>
     <string name="home_label_save_format">格式</string>
@@ -250,6 +258,8 @@
     <string name="orientation_auto">自动旋转</string>
     <string name="orientation_portrait">锁定竖屏</string>
     <string name="orientation_landscape">锁定横屏</string>
+    <string name="settings_playback_output">播放音频设备</string>
+    <string name="settings_playback_output_desc">播放录音与剪裁试听时自动切换到指定的声音频道（未连接蓝牙音频时统一使用本机扬声器）</string>
     <string name="settings_recording_audio">录音处理</string>
     <string name="settings_voice_enhance">人声增强与降噪</string>
     <string name="settings_voice_enhance_desc">默认开启：启用系统降噪与自动增益，并滤除低频嗡声、提亮人声、压低停顿底噪</string>

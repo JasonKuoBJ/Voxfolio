@@ -16,15 +16,14 @@ import kotlin.math.log10
  * 使用 AudioRecord 采集 16bit PCM（支持单声道或立体声），直接写成 WAV 文件。
  * WAV 无损、可按字节精确剪裁与拼接，不依赖任何第三方库。
  */
-class WavRecorder(
+class WavRecorder internal constructor(
     private val file: File,
-    private val preferredDevice: AudioDeviceInfo?,
     private val candidateRates: IntArray,
     private val preferStereo: Boolean = false,
     private val useBluetooth: Boolean = false,
     private val inputGain: Float = 1.0f,
     private val enableVoiceEnhance: Boolean = true,
-    private val reroute: (() -> Unit)? = null,
+    private val preOpenedRecord: OpenedAudioRecord? = null,
 ) : AudioRecorder {
     override var sampleRate: Int = 0
         private set
@@ -55,13 +54,11 @@ class WavRecorder(
 
     @SuppressLint("MissingPermission")
     override fun start(): Boolean {
-        val opened = AudioRecordFactory.openAndStart(
-            candidateRates = candidateRates,
-            preferStereo = preferStereo,
-            useBluetooth = useBluetooth,
-            btInputDevice = preferredDevice,
-            reroute = reroute,
-        ) ?: return false
+        val opened = (preOpenedRecord
+            ?: if (useBluetooth) null else AudioRecordFactory.openBuiltIn(
+                candidateRates = candidateRates,
+                preferStereo = preferStereo,
+            )) ?: return false
         val r = opened.record
         record = r
         sampleRate = opened.sampleRate
@@ -71,7 +68,10 @@ class WavRecorder(
         val out = BufferedOutputStream(FileOutputStream(file), 64 * 1024)
         out.write(WavFile.header(sampleRate, channels, 16, 0))
         if (enableVoiceEnhance) {
-            effectsHandle = VoiceEnhancer.attachSystemEffects(r.audioSessionId, enableAgc = inputGain == 1.0f)
+            effectsHandle = VoiceEnhancer.attachSystemEffects(
+                r.audioSessionId,
+                enableAgc = !useBluetooth && inputGain == 1.0f,
+            )
             voiceDsp = VoiceDspProcessor(sampleRate, channels)
         }
         running = true

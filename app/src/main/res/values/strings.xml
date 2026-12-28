@@ -29,6 +29,11 @@
     <string name="mic_phone">Built-in Mic</string>
     <string name="mic_chip_bluetooth">Bluetooth</string>
     <string name="mic_chip_phone">Built-in</string>
+    <string name="playback_output_speaker">Built-in Speaker</string>
+    <string name="playback_output_bluetooth">Bluetooth Audio</string>
+    <string name="playback_chip_speaker">Speaker</string>
+    <string name="playback_chip_bluetooth">BT</string>
+    <string name="playback_speaker_volume_fmt">Speaker %1$d%%</string>
     <string name="quality_mono">Mono</string>
     <string name="quality_stereo">Stereo</string>
     <string name="quality_mono_summary_m4a">Mono M4A · Device 48 kHz (~1.0 MB/min), BT 16 kHz (~0.5 MB/min)</string>
@@ -53,10 +58,12 @@
     <string name="home_mic_phone_desc_bt_connected">Manually switched to built-in mic (Bluetooth connected)</string>
     <string name="home_mic_phone_desc">Using built-in device microphone</string>
     <string name="home_mic_bt_default">Bluetooth Mic</string>
-    <string name="home_mic_bt_disconnected">No Bluetooth Mic Connected</string>
-    <string name="home_mic_bt_connected_desc">Bluetooth audio input connected</string>
-    <string name="home_mic_bt_multi_desc">%1$d Bluetooth mics connected · Tap to switch</string>
-    <string name="home_mic_bt_disconnected_desc">Connect any Bluetooth mic in system Bluetooth settings</string>
+    <string name="home_mic_bt_probing">Checking Bluetooth Mic…</string>
+    <string name="home_mic_bt_probing_desc">Verifying whether Bluetooth microphone can be invoked</string>
+    <string name="home_mic_bt_disconnected">No Usable Bluetooth Mic</string>
+    <string name="home_mic_bt_connected_desc">Bluetooth microphone verified &amp; ready</string>
+    <string name="home_mic_bt_multi_desc">%1$d Bluetooth mics available · Tap to switch</string>
+    <string name="home_mic_bt_disconnected_desc">Connect a Bluetooth device that supports microphone input</string>
     <string name="home_connect_btn">Connect</string>
     <string name="home_switch_bt_btn">Switch</string>
     <string name="home_status_ready">Ready · %1$s · %2$s · %3$s</string>
@@ -66,6 +73,7 @@
     <string name="home_status_paused">Paused</string>
     <string name="home_status_saving_m4a">Saving as M4A…</string>
     <string name="home_label_mic_source">Input</string>
+    <string name="home_label_playback_output">Output</string>
     <string name="home_label_channel_mode">Channel</string>
     <string name="home_label_bt_gain">Gain</string>
     <string name="home_label_save_format">Format</string>
@@ -250,6 +258,8 @@
     <string name="orientation_auto">Auto</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="orientation_landscape">Landscape</string>
+    <string name="settings_playback_output">Playback Output Device</string>
+    <string name="settings_playback_output_desc">Automatically switches to the chosen audio channel when playing or previewing (falls back to built-in speaker if Bluetooth is disconnected)</string>
     <string name="settings_recording_audio">Recording Processing</string>
     <string name="settings_voice_enhance">Voice Enhance &amp; Denoise</string>
     <string name="settings_voice_enhance_desc">Enabled by default: hardware noise suppression + AGC, 100 Hz low-cut, vocal clarity lift, and gentle pause noise gate</string>

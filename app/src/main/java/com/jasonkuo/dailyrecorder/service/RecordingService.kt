@@ -129,7 +129,8 @@ class RecordingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        bt = BluetoothMicManager(this)
+        bt = BluetoothMicManager.getInstance(this)
+        bt.startMonitoring()
         repo = RecordingRepository(this)
         focus = AudioFocusHelper(
             context = this,
@@ -179,19 +180,15 @@ class RecordingService : Service() {
         runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID_INTERRUPTED) }
         _state.value = RecorderState(status = Status.PREPARING, usingBluetooth = useBluetooth)
         startJob = scope.launch {
-            focus.request()
-            var deviceName: String? = null
-            val device = if (useBluetooth) {
-                val ok = bt.routeToBluetooth(btDeviceId, btDeviceKey)
-                val input = bt.findBluetoothInput(btDeviceId, btDeviceKey)
-                if (!ok || input == null) {
-                    fail(getString(R.string.err_bt_switch_failed))
-                    return@launch
-                }
-                deviceName = bt.displayNameFor(input)
-                input
-            } else null
-
+            if (useBluetooth) {
+                focus.request(
+                    usageOverride = AudioAttributes.USAGE_VOICE_COMMUNICATION,
+                    gainTypeOverride = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
+                )
+            } else {
+                focus.request()
+            }
             val quality = AppSettings.currentQuality(this@RecordingService)
             val saveFormat = AppSettings.currentFormat(this@RecordingService)
             val inputGain = if (useBluetooth) {
@@ -203,6 +200,21 @@ class RecordingService : Service() {
             val rates = if (useBluetooth) intArrayOf(16000, 8000, 48000) else intArrayOf(48000, 44100, 16000)
             val preferStereo = !useBluetooth && quality.stereo
 
+            var deviceName: String? = null
+            var activeBtKey: String? = btDeviceKey
+            var preOpenedBt = if (useBluetooth) {
+                val openedBt = withContext(Dispatchers.IO) {
+                    bt.openBluetoothAudioRecord(rates, btDeviceId, btDeviceKey)
+                }
+                if (openedBt == null) {
+                    fail(getString(R.string.err_bt_switch_failed))
+                    return@launch
+                }
+                deviceName = openedBt.deviceName
+                activeBtKey = openedBt.deviceKey
+                openedBt.opened
+            } else null
+
             var activeFile: File
             var activeRecorder: AudioRecorder? = null
             var usedDirectM4a = false
@@ -211,15 +223,15 @@ class RecordingService : Service() {
                 val m4aFile = repo.newRecordingFile("m4a")
                 val m4aRec = M4aRecorder(
                     file = m4aFile,
-                    preferredDevice = device,
                     candidateRates = rates,
                     preferStereo = preferStereo,
                     bitrateProvider = { sr, ch -> quality.bitrateFor(sr, ch) },
                     useBluetooth = useBluetooth,
                     inputGain = inputGain,
                     enableVoiceEnhance = voiceEnhance,
-                    reroute = { bt.rerouteBlocking(btDeviceId, btDeviceKey) },
+                    preOpenedRecord = preOpenedBt,
                 )
+                preOpenedBt = null
                 val ok = try {
                     withContext(Dispatchers.IO) { m4aRec.start() }
                 } catch (e: CancellationException) {
@@ -239,15 +251,24 @@ class RecordingService : Service() {
             }
 
             if (activeRecorder == null) {
+                if (useBluetooth && preOpenedBt == null) {
+                    val reopened = withContext(Dispatchers.IO) {
+                        bt.openBluetoothAudioRecord(rates, btDeviceId, activeBtKey)
+                    }
+                    if (reopened == null) {
+                        fail(getString(R.string.err_bt_switch_failed))
+                        return@launch
+                    }
+                    preOpenedBt = reopened.opened
+                }
                 val wavRec = WavRecorder(
-                    activeFile,
-                    device,
-                    rates,
+                    file = activeFile,
+                    candidateRates = rates,
                     preferStereo = preferStereo,
                     useBluetooth = useBluetooth,
                     inputGain = inputGain,
                     enableVoiceEnhance = voiceEnhance,
-                    reroute = { bt.rerouteBlocking(btDeviceId, btDeviceKey) },
+                    preOpenedRecord = preOpenedBt,
                 )
                 val ok = try {
                     withContext(Dispatchers.IO) { wavRec.start() }
@@ -265,52 +286,35 @@ class RecordingService : Service() {
             recorder = activeRecorder
             directM4a = usedDirectM4a
             acquireWakeLock()
-            // 如实显示实际收音设备：系统最终没有路由到蓝牙麦克风时，不再显示蓝牙耳机名称
-            val actuallyBluetooth = !useBluetooth || activeRecorder.routedToBluetooth != false
-            if (!actuallyBluetooth) {
-                focusWarning = getString(R.string.warn_bt_fallback_builtin)
-            }
             _state.value = RecorderState(
                 status = Status.RECORDING,
                 file = activeFile,
-                usingBluetooth = useBluetooth && actuallyBluetooth,
-                deviceName = if (!actuallyBluetooth) {
-                    getString(R.string.mic_phone)
-                } else {
-                    deviceName ?: getString(if (useBluetooth) R.string.mic_bluetooth else R.string.mic_phone)
-                },
+                usingBluetooth = useBluetooth,
+                deviceName = deviceName ?: getString(if (useBluetooth) R.string.mic_bluetooth else R.string.mic_phone),
                 sampleRate = activeRecorder.sampleRate,
                 channels = activeRecorder.channels,
                 warning = focusWarning,
             )
             updateNotification()
-            startTicker(activeRecorder, useBluetooth, btDeviceId, btDeviceKey)
+            startTicker(activeRecorder, useBluetooth, activeBtKey)
         }
     }
 
-    private fun startTicker(r: AudioRecorder, useBluetooth: Boolean, btDeviceId: Int, btDeviceKey: String?) {
+    private fun startTicker(r: AudioRecorder, useBluetooth: Boolean, btDeviceKey: String?) {
         tickerJob?.cancel()
         tickerJob = scope.launch {
             var tick = 0
             while (isActive) {
                 if (useBluetooth && tick % 10 == 0) {
-                    val present = bt.findBluetoothInput(
-                        preferredId = btDeviceId,
-                        preferredKey = btDeviceKey,
-                        fallbackToFirst = btDeviceId < 0 && btDeviceKey.isNullOrBlank(),
-                    ) != null
-                    if (!present) {
+                    val present = bt.isBluetoothMicStillConnected(btDeviceKey)
+                    val stillOnBt = r.routedToBluetooth != false
+                    if (!present || !stillOnBt) {
                         if (_state.value.status == Status.RECORDING) {
                             focusWarning = getString(R.string.warn_bt_disconnected_paused)
                             setPaused(true)
                         }
                     } else if (focusWarning == getString(R.string.warn_bt_disconnected_paused)) {
                         focusWarning = null
-                    }
-                }
-                if (useBluetooth && tick == 8 && _state.value.status == Status.RECORDING) {
-                    if (r.routedToBluetooth == false && focusWarning == null) {
-                        focusWarning = getString(R.string.warn_bt_fallback_builtin)
                     }
                 }
                 val w = focusWarning
@@ -326,7 +330,15 @@ class RecordingService : Service() {
         r.paused = paused
         if (!paused) {
             focusWarning = null
-            focus.request()
+            if (_state.value.usingBluetooth) {
+                focus.request(
+                    usageOverride = AudioAttributes.USAGE_VOICE_COMMUNICATION,
+                    gainTypeOverride = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
+                )
+            } else {
+                focus.request()
+            }
         }
         _state.update {
             it.copy(

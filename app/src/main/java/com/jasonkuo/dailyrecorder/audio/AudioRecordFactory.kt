@@ -16,12 +16,9 @@ internal data class OpenedAudioRecord(
 /**
  * 统一创建并启动 AudioRecord。
  *
- * 蓝牙麦克风关键点：
- * - 同一时刻只持有一个 AudioRecord。失败的探测实例必须先释放再试下一种，
- *   否则它会一直钉住底层输入通路（HAL 输入流），后续实例全部被带回本机麦克风；
- * - 路由在 startRecording 之后需要一小段时间才稳定，因此轮询 routedDevice 而不是只看一次；
- * - 一轮策略都未命中时，重建 SCO 链路后再试一轮；
- * - 仍未命中则退回本机麦克风，由调用方如实提示用户。
+ * - 本机麦克风：直接使用 AudioSource.MIC；
+ * - 蓝牙麦克风：由 [BluetoothMicManager.openBluetoothAudioRecord] 结合多种蓝牙链路激活方式逐个打开并实测校验，
+ *   绝不在蓝牙链路失败时静默回退到本机麦克风。
  */
 internal object AudioRecordFactory {
 
@@ -32,84 +29,18 @@ internal object AudioRecordFactory {
     }
 
     @SuppressLint("MissingPermission")
-    fun openAndStart(
+    fun openBuiltIn(
         candidateRates: IntArray,
         preferStereo: Boolean,
-        useBluetooth: Boolean,
-        btInputDevice: AudioDeviceInfo?,
-        reroute: (() -> Unit)? = null,
-    ): OpenedAudioRecord? {
-        if (!useBluetooth) {
-            return openSingleStrategy(
-                candidateRates = candidateRates,
-                preferStereo = preferStereo,
-                audioSource = MediaRecorder.AudioSource.MIC,
-                preferredDevice = null,
-            )
-        }
-
-        val strategies = buildList<Pair<Int, AudioDeviceInfo?>> {
-            add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to null)
-            if (btInputDevice != null) {
-                add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to btInputDevice)
-            }
-            add(MediaRecorder.AudioSource.MIC to null)
-            if (btInputDevice != null) {
-                add(MediaRecorder.AudioSource.MIC to btInputDevice)
-            }
-            add(MediaRecorder.AudioSource.VOICE_RECOGNITION to null)
-        }
-
-        for (pass in 0..1) {
-            for ((index, strategy) in strategies.withIndex()) {
-                val (source, prefDev) = strategy
-                val opened = openSingleStrategy(
-                    candidateRates = candidateRates,
-                    preferStereo = false,
-                    audioSource = source,
-                    preferredDevice = prefDev,
-                ) ?: continue
-
-                val pollRounds = if (index == 0) 14 else 6
-                if (waitUntilRoutedToBluetooth(opened.record, pollRounds)) {
-                    return opened
-                }
-                // 未命中：立刻释放，避免钉住输入通路
-                releaseQuietly(opened.record)
-            }
-            if (pass == 0 && reroute != null) {
-                runCatching { reroute() }
-            } else {
-                break
-            }
-        }
-
-        // 全部策略都未能走上蓝牙：退回默认策略，让用户至少能录到声音（调用方会提示实际设备）
-        return openSingleStrategy(
-            candidateRates = candidateRates,
-            preferStereo = false,
-            audioSource = MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-            preferredDevice = null,
-        )
-    }
-
-    private fun waitUntilRoutedToBluetooth(r: AudioRecord, rounds: Int): Boolean {
-        val probeBuf = ShortArray(320)
-        repeat(rounds) {
-            runCatching { r.read(probeBuf, 0, probeBuf.size) }
-            val routed = runCatching { r.routedDevice }.getOrNull()
-            if (isBluetoothDevice(routed)) return true
-            try {
-                Thread.sleep(100)
-            } catch (_: InterruptedException) {
-                return false
-            }
-        }
-        return false
-    }
+    ): OpenedAudioRecord? = openSingleStrategy(
+        candidateRates = candidateRates,
+        preferStereo = preferStereo,
+        audioSource = MediaRecorder.AudioSource.MIC,
+        preferredDevice = null,
+    )
 
     @SuppressLint("MissingPermission")
-    private fun openSingleStrategy(
+    fun openSingleStrategy(
         candidateRates: IntArray,
         preferStereo: Boolean,
         audioSource: Int,
@@ -155,7 +86,7 @@ internal object AudioRecordFactory {
         return null
     }
 
-    private fun releaseQuietly(r: AudioRecord) {
+    fun releaseQuietly(r: AudioRecord) {
         runCatching { r.stop() }
         runCatching { r.release() }
     }

@@ -34,16 +34,15 @@ interface AudioRecorder {
  *    即使进程被系统意外杀掉，已录内容仍完整保留在磁盘上，下次启动自动恢复为标准 M4A。
  * 2. 正常停止时通过 [AacCodec.adtsToM4a] 无损包拷贝秒级封装为标准 M4A 并清理暂存文件。
  */
-class M4aRecorder(
+class M4aRecorder internal constructor(
     private val file: File,
-    private val preferredDevice: AudioDeviceInfo?,
     private val candidateRates: IntArray,
     private val preferStereo: Boolean = false,
     private val bitrateProvider: (sampleRate: Int, channels: Int) -> Int,
     private val useBluetooth: Boolean = false,
     private val inputGain: Float = 1.0f,
     private val enableVoiceEnhance: Boolean = true,
-    private val reroute: (() -> Unit)? = null,
+    private val preOpenedRecord: OpenedAudioRecord? = null,
 ) : AudioRecorder {
 
     override var sampleRate: Int = 0
@@ -80,13 +79,11 @@ class M4aRecorder(
 
     @SuppressLint("MissingPermission")
     override fun start(): Boolean {
-        val opened = AudioRecordFactory.openAndStart(
-            candidateRates = candidateRates,
-            preferStereo = preferStereo,
-            useBluetooth = useBluetooth,
-            btInputDevice = preferredDevice,
-            reroute = reroute,
-        ) ?: return false
+        val opened = (preOpenedRecord
+            ?: if (useBluetooth) null else AudioRecordFactory.openBuiltIn(
+                candidateRates = candidateRates,
+                preferStereo = preferStereo,
+            )) ?: return false
         val r = opened.record
         record = r
         sampleRate = opened.sampleRate
@@ -107,7 +104,10 @@ class M4aRecorder(
             stagingOut = BufferedOutputStream(FileOutputStream(stagingFile), 32 * 1024)
 
             if (enableVoiceEnhance) {
-                effectsHandle = VoiceEnhancer.attachSystemEffects(r.audioSessionId, enableAgc = inputGain == 1.0f)
+                effectsHandle = VoiceEnhancer.attachSystemEffects(
+                    r.audioSessionId,
+                    enableAgc = !useBluetooth && inputGain == 1.0f,
+                )
                 voiceDsp = VoiceDspProcessor(sampleRate, channels)
             }
             running = true
@@ -283,7 +283,7 @@ class M4aRecorder(
         runCatching { effectsHandle?.close() }
         effectsHandle = null
         voiceDsp = null
-        record?.release()
+        record?.let { AudioRecordFactory.releaseQuietly(it) }
         record = null
         releaseCodecAndStream()
         stagingFile.delete()

@@ -29,6 +29,7 @@ import com.jasonkuo.dailyrecorder.data.LanPeer
 import com.jasonkuo.dailyrecorder.data.LanTransferManager
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
 import com.jasonkuo.dailyrecorder.data.MicSource
+import com.jasonkuo.dailyrecorder.data.PlaybackOutput
 import com.jasonkuo.dailyrecorder.data.ReceiverState
 import com.jasonkuo.dailyrecorder.data.Recording
 import com.jasonkuo.dailyrecorder.data.RecordingRepository
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -58,13 +60,14 @@ import java.time.format.DateTimeFormatter
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = RecordingRepository(app)
-    private val bt = BluetoothMicManager(app)
+    private val bt = BluetoothMicManager.getInstance(app)
     private val settings = AppSettings(app)
 
     val btState: StateFlow<BtMicState> = bt.state
     val recorderState: StateFlow<RecordingService.RecorderState> = RecordingService.state
     val saveFormat: StateFlow<SaveFormat> = settings.saveFormat
     val micSource: StateFlow<MicSource> = settings.micSource
+    val playbackOutput: StateFlow<PlaybackOutput> = settings.playbackOutput
     val audioQuality: StateFlow<AudioQuality> = settings.audioQuality
     val btGain: StateFlow<BtGainLevel> = settings.btGain
     val phoneGain: StateFlow<BtGainLevel> = settings.phoneGain
@@ -135,7 +138,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** 从批量管理页点击“合并”时暂存的预选文件路径。 */
     private var pendingConcatPaths: List<String> = emptyList()
 
-    val player = AudioPlayer(app, viewModelScope) { toast(it) }
+    val player = AudioPlayer(app, viewModelScope, settings) { toast(it) }
 
     private fun str(resId: Int, vararg args: Any): String =
         LocaleHelper.wrapContext(getApplication()).getString(resId, *args)
@@ -145,6 +148,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         bt.startMonitoring()
         cleanupStaleCache()
         recoverInterruptedRecordings()
+        viewModelScope.launch {
+            combine(
+                micSource,
+                recorderState.map { it.isActive }.distinctUntilChanged(),
+                player.state.map { it.isPlaying }.distinctUntilChanged(),
+            ) { src, recActive, playing ->
+                src == MicSource.BLUETOOTH && !recActive && !playing
+            }.distinctUntilChanged().collect { shouldVerify ->
+                bt.setAutoVerifyEnabled(shouldVerify)
+            }
+        }
         viewModelScope.launch {
             recorderState.map { it.status to it.file }.distinctUntilChanged().collect { refresh() }
         }
@@ -172,6 +186,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMicSource(source: MicSource) {
         settings.setMicSource(source)
+        if (source == MicSource.BLUETOOTH && !recorderState.value.isActive && !player.state.value.isPlaying) {
+            bt.setAutoVerifyEnabled(enabled = true, retryUnavailable = true)
+        }
+    }
+
+    fun setPlaybackOutput(output: PlaybackOutput) {
+        settings.setPlaybackOutput(output)
+        player.setPlaybackOutput(output)
+    }
+
+    fun togglePlaybackOutput() {
+        val next = if (playbackOutput.value == PlaybackOutput.SPEAKER) {
+            PlaybackOutput.BLUETOOTH
+        } else {
+            PlaybackOutput.SPEAKER
+        }
+        setPlaybackOutput(next)
     }
 
     fun setAudioQuality(quality: AudioQuality) {
@@ -796,8 +827,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         updateDownloadHandle?.cancel()
         lanSendJob?.cancel()
         lanTransfer.release()
-        bt.stopMonitoring()
-        player.stop()
+        player.release()
         super.onCleared()
     }
 }

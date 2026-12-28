@@ -74,6 +74,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AudioPlayer
+import com.jasonkuo.dailyrecorder.data.PlaybackOutput
 import com.jasonkuo.dailyrecorder.data.Recording
 
 @Composable
@@ -100,6 +101,8 @@ fun RecordingRow(
     onSeek: (Long) -> Unit,
     onSeekBy: (Long) -> Unit = {},
     onCycleSpeed: () -> Unit = {},
+    playbackOutput: PlaybackOutput = PlaybackOutput.SPEAKER,
+    onTogglePlaybackOutput: () -> Unit = {},
     onTrim: () -> Unit,
     onDetails: () -> Unit,
     onRename: () -> Unit,
@@ -232,7 +235,7 @@ fun RecordingRow(
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PlayerMiniChip(label = "-15s", onClick = { onSeekBy(-15_000L) })
@@ -240,6 +243,11 @@ fun RecordingRow(
                     PlayerMiniChip(label = "+5s", onClick = { onSeekBy(5_000L) })
                     PlayerMiniChip(label = "+15s", onClick = { onSeekBy(15_000L) })
                     Spacer(Modifier.weight(1f))
+                    PlayerMiniChip(
+                        label = stringResource(playbackOutput.chipLabelRes),
+                        highlighted = playbackOutput == PlaybackOutput.BLUETOOTH,
+                        onClick = onTogglePlaybackOutput,
+                    )
                     val speedLabel = if (player.speed == 1.0f || player.speed == 2.0f) {
                         "${player.speed.toInt()}.0×"
                     } else {
@@ -289,7 +297,7 @@ private fun PlayerMiniChip(
             maxLines = 1,
             color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer
             else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
         )
     }
 }

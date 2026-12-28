@@ -21,8 +21,8 @@ android {
         applicationId = "com.jasonkuo.dailyrecorder"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.2.8"
+        versionCode = 27
+        versionName = "1.2.9"
     }
 
     signingConfigs {
