@@ -67,6 +67,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val micSource: StateFlow<MicSource> = settings.micSource
     val audioQuality: StateFlow<AudioQuality> = settings.audioQuality
     val btGain: StateFlow<BtGainLevel> = settings.btGain
+    val phoneGain: StateFlow<BtGainLevel> = settings.phoneGain
+    val voiceEnhance: StateFlow<Boolean> = settings.voiceEnhance
     val appLanguage: StateFlow<AppLanguage> = settings.appLanguage
     val themeMode: StateFlow<AppThemeMode> = settings.themeMode
     val orientation: StateFlow<AppOrientation> = settings.orientation
@@ -178,6 +180,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBtGain(level: BtGainLevel) {
         settings.setBtGain(level)
+    }
+
+    fun setPhoneGain(level: BtGainLevel) {
+        settings.setPhoneGain(level)
+    }
+
+    fun setVoiceEnhance(enabled: Boolean) {
+        settings.setVoiceEnhance(enabled)
     }
 
     fun setAppLanguage(lang: AppLanguage) {

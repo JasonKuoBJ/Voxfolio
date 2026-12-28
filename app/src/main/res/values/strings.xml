@@ -249,6 +249,9 @@
     <string name="orientation_auto">Auto</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="orientation_landscape">Landscape</string>
+    <string name="settings_recording_audio">Recording Processing</string>
+    <string name="settings_voice_enhance">Voice Enhance &amp; Denoise</string>
+    <string name="settings_voice_enhance_desc">Enabled by default: hardware noise suppression + AGC, 100 Hz low-cut, vocal clarity lift, and gentle pause noise gate</string>
     <string name="settings_interrupt_alerts">Interruption Alerts</string>
     <string name="settings_interrupt_sound">Speaker Beep</string>
     <string name="settings_interrupt_flash">Flashlight</string>

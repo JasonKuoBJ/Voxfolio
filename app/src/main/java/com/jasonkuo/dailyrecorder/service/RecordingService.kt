@@ -194,7 +194,12 @@ class RecordingService : Service() {
             focus.request()
             val quality = AppSettings.currentQuality(this@RecordingService)
             val saveFormat = AppSettings.currentFormat(this@RecordingService)
-            val inputGain = if (useBluetooth) AppSettings.currentBtGain(this@RecordingService).linearGain else 1.0f
+            val inputGain = if (useBluetooth) {
+                AppSettings.currentBtGain(this@RecordingService).linearGain
+            } else {
+                AppSettings.currentPhoneGain(this@RecordingService).linearGain
+            }
+            val voiceEnhance = AppSettings.currentVoiceEnhance(this@RecordingService)
             val rates = if (useBluetooth) intArrayOf(16000, 8000, 48000) else intArrayOf(48000, 44100, 16000)
             val preferStereo = !useBluetooth && quality.stereo
 
@@ -211,6 +216,7 @@ class RecordingService : Service() {
                     preferStereo = preferStereo,
                     bitrateProvider = { sr, ch -> quality.bitrateFor(sr, ch) },
                     inputGain = inputGain,
+                    enableVoiceEnhance = voiceEnhance,
                 )
                 val ok = try {
                     withContext(Dispatchers.IO) { m4aRec.start() }
@@ -231,7 +237,14 @@ class RecordingService : Service() {
             }
 
             if (activeRecorder == null) {
-                val wavRec = WavRecorder(activeFile, device, rates, preferStereo = preferStereo, inputGain = inputGain)
+                val wavRec = WavRecorder(
+                    activeFile,
+                    device,
+                    rates,
+                    preferStereo = preferStereo,
+                    inputGain = inputGain,
+                    enableVoiceEnhance = voiceEnhance,
+                )
                 val ok = try {
                     withContext(Dispatchers.IO) { wavRec.start() }
                 } catch (e: CancellationException) {

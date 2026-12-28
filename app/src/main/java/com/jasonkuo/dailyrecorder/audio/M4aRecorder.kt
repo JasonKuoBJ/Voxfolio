@@ -39,6 +39,7 @@ class M4aRecorder(
     private val bitrateProvider: (sampleRate: Int, channels: Int) -> Int,
     private val audioSource: Int = MediaRecorder.AudioSource.MIC,
     private val inputGain: Float = 1.0f,
+    private val enableVoiceEnhance: Boolean = true,
 ) : AudioRecorder {
 
     override var sampleRate: Int = 0
@@ -55,6 +56,8 @@ class M4aRecorder(
 
     private val stagingFile = File(file.parentFile, "${file.nameWithoutExtension}$STAGING_SUFFIX")
     private var record: AudioRecord? = null
+    private var effectsHandle: AutoCloseable? = null
+    private var voiceDsp: VoiceDspProcessor? = null
     private var codec: MediaCodec? = null
     private var stagingOut: BufferedOutputStream? = null
     private var packetsSinceFlush = 0
@@ -114,6 +117,10 @@ class M4aRecorder(
                 cleanupFailed()
                 return false
             }
+            if (enableVoiceEnhance) {
+                effectsHandle = VoiceEnhancer.attachSystemEffects(r.audioSessionId)
+                voiceDsp = VoiceDspProcessor(sampleRate, channels)
+            }
             running = true
             thread = Thread({ loop(r, c) }, "M4aRecorder").apply { start() }
             return true
@@ -137,6 +144,7 @@ class M4aRecorder(
                 }
                 if (n == 0) continue
 
+                voiceDsp?.processInPlace(buf, n)
                 if (inputGain != 1.0f) {
                     AudioGain.applyToPcm16Samples(buf, n, inputGain)
                 }
@@ -249,6 +257,9 @@ class M4aRecorder(
             it.release()
         }
         record = null
+        runCatching { effectsHandle?.close() }
+        effectsHandle = null
+        voiceDsp = null
         thread?.join(1_500)
         thread = null
         if (!hasAudioData || !stagingFile.exists() || stagingFile.length() <= 7L) {
@@ -280,6 +291,9 @@ class M4aRecorder(
     }
 
     private fun cleanupFailed() {
+        runCatching { effectsHandle?.close() }
+        effectsHandle = null
+        voiceDsp = null
         record?.release()
         record = null
         releaseCodecAndStream()

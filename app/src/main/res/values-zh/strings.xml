@@ -249,6 +249,9 @@
     <string name="orientation_auto">自动旋转</string>
     <string name="orientation_portrait">锁定竖屏</string>
     <string name="orientation_landscape">锁定横屏</string>
+    <string name="settings_recording_audio">录音处理</string>
+    <string name="settings_voice_enhance">人声增强与降噪</string>
+    <string name="settings_voice_enhance_desc">默认开启：启用系统降噪与自动增益，并滤除低频嗡声、提亮人声、压低停顿底噪</string>
     <string name="settings_interrupt_alerts">来电中断提醒</string>
     <string name="settings_interrupt_sound">扬声器提示音</string>
     <string name="settings_interrupt_flash">闪光灯</string>

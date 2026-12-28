@@ -158,6 +158,8 @@ fun HomeScreen(
     val micSource by vm.micSource.collectAsStateWithLifecycle()
     val audioQuality by vm.audioQuality.collectAsStateWithLifecycle()
     val btGain by vm.btGain.collectAsStateWithLifecycle()
+    val phoneGain by vm.phoneGain.collectAsStateWithLifecycle()
+    val voiceEnhance by vm.voiceEnhance.collectAsStateWithLifecycle()
     val appLanguage by vm.appLanguage.collectAsStateWithLifecycle()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val orientation by vm.orientation.collectAsStateWithLifecycle()
@@ -370,8 +372,10 @@ fun HomeScreen(
                             onMicSourceChange = vm::setMicSource,
                             audioQuality = audioQuality,
                             onAudioQualityChange = vm::setAudioQuality,
-                            btGain = btGain,
-                            onBtGainChange = vm::setBtGain,
+                            btGain = if (micSource == MicSource.BLUETOOTH) btGain else phoneGain,
+                            onBtGainChange = { level ->
+                                if (micSource == MicSource.BLUETOOTH) vm.setBtGain(level) else vm.setPhoneGain(level)
+                            },
                             saveFormat = saveFormat,
                             onFormatChange = vm::setSaveFormat,
                             onRecord = onRecordAction,
@@ -460,8 +464,10 @@ fun HomeScreen(
                                 onMicSourceChange = vm::setMicSource,
                                 audioQuality = audioQuality,
                                 onAudioQualityChange = vm::setAudioQuality,
-                                btGain = btGain,
-                                onBtGainChange = vm::setBtGain,
+                                btGain = if (micSource == MicSource.BLUETOOTH) btGain else phoneGain,
+                                onBtGainChange = { level ->
+                                    if (micSource == MicSource.BLUETOOTH) vm.setBtGain(level) else vm.setPhoneGain(level)
+                                },
                                 saveFormat = saveFormat,
                                 onFormatChange = vm::setSaveFormat,
                                 onRecord = onRecordAction,
@@ -544,6 +550,7 @@ fun HomeScreen(
             currentLanguage = appLanguage,
             currentThemeMode = themeMode,
             currentOrientation = orientation,
+            voiceEnhance = voiceEnhance,
             interruptAlertSound = interruptAlertSound,
             interruptAlertFlash = interruptAlertFlash,
             currentVersion = vm.currentVersion,
@@ -557,6 +564,7 @@ fun HomeScreen(
             },
             onSelectThemeMode = vm::setThemeMode,
             onSelectOrientation = vm::setOrientation,
+            onToggleVoiceEnhance = vm::setVoiceEnhance,
             onToggleInterruptSound = vm::setInterruptAlertSound,
             onToggleInterruptFlash = vm::setInterruptAlertFlash,
             onCheckUpdate = { vm.checkForUpdates(silent = false) },
@@ -917,16 +925,14 @@ private fun RecorderPanel(
                             )
                         }
                     }
-                    if (micSource == MicSource.BLUETOOTH) {
-                        OptionRow(label = stringResource(R.string.home_label_bt_gain)) {
-                            BtGainLevel.entries.forEach { level ->
-                                FilterChip(
-                                    selected = btGain == level,
-                                    onClick = { onBtGainChange(level) },
-                                    label = { Text(stringResource(level.labelRes), maxLines = 1) },
-                                    colors = strongFilterChipColors(),
-                                )
-                            }
+                    OptionRow(label = stringResource(R.string.home_label_bt_gain)) {
+                        BtGainLevel.entries.forEach { level ->
+                            FilterChip(
+                                selected = btGain == level,
+                                onClick = { onBtGainChange(level) },
+                                label = { Text(stringResource(level.labelRes), maxLines = 1) },
+                                colors = strongFilterChipColors(),
+                            )
                         }
                     }
                 }
@@ -976,6 +982,7 @@ private fun SettingsDialog(
     currentLanguage: AppLanguage,
     currentThemeMode: AppThemeMode,
     currentOrientation: AppOrientation,
+    voiceEnhance: Boolean,
     interruptAlertSound: Boolean,
     interruptAlertFlash: Boolean,
     currentVersion: String,
@@ -983,6 +990,7 @@ private fun SettingsDialog(
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSelectOrientation: (AppOrientation) -> Unit,
+    onToggleVoiceEnhance: (Boolean) -> Unit,
     onToggleInterruptSound: (Boolean) -> Unit,
     onToggleInterruptFlash: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
@@ -1051,6 +1059,19 @@ private fun SettingsDialog(
                             )
                         }
                     }
+                }
+                SettingsSectionCard(title = stringResource(R.string.settings_recording_audio)) {
+                    FilterChip(
+                        selected = voiceEnhance,
+                        onClick = { onToggleVoiceEnhance(!voiceEnhance) },
+                        label = { Text(stringResource(R.string.settings_voice_enhance), maxLines = 1) },
+                        colors = chipColors,
+                    )
+                    Text(
+                        stringResource(R.string.settings_voice_enhance_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 SettingsSectionCard(title = stringResource(R.string.settings_interrupt_alerts)) {
                     FlowRow(

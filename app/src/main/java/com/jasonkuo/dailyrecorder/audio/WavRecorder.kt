@@ -22,6 +22,7 @@ class WavRecorder(
     private val preferStereo: Boolean = false,
     private val audioSource: Int = MediaRecorder.AudioSource.MIC,
     private val inputGain: Float = 1.0f,
+    private val enableVoiceEnhance: Boolean = true,
 ) : AudioRecorder {
     override var sampleRate: Int = 0
         private set
@@ -35,6 +36,8 @@ class WavRecorder(
     @Volatile private var running = false
 
     private var record: AudioRecord? = null
+    private var effectsHandle: AutoCloseable? = null
+    private var voiceDsp: VoiceDspProcessor? = null
     private var thread: Thread? = null
 
     override val durationMs: Long
@@ -85,6 +88,10 @@ class WavRecorder(
             out.close(); file.delete(); r.release(); record = null
             return false
         }
+        if (enableVoiceEnhance) {
+            effectsHandle = VoiceEnhancer.attachSystemEffects(r.audioSessionId)
+            voiceDsp = VoiceDspProcessor(sampleRate, channels)
+        }
         running = true
         thread = Thread({ loop(r, out) }, "WavRecorder").apply { start() }
         return true
@@ -102,6 +109,7 @@ class WavRecorder(
                     continue
                 }
                 if (n == 0) continue
+                voiceDsp?.processInPlace(buf, n)
                 if (inputGain != 1.0f) {
                     AudioGain.applyToPcm16Samples(buf, n, inputGain)
                 }
@@ -134,6 +142,9 @@ class WavRecorder(
             it.release()
         }
         record = null
+        runCatching { effectsHandle?.close() }
+        effectsHandle = null
+        voiceDsp = null
         thread?.join(1_000)
         thread = null
         if (wasStarted && file.exists()) {
