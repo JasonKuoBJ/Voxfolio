@@ -122,6 +122,7 @@ import com.jasonkuo.dailyrecorder.data.AppLanguage
 import com.jasonkuo.dailyrecorder.data.AppOrientation
 import com.jasonkuo.dailyrecorder.data.AppThemeMode
 import com.jasonkuo.dailyrecorder.data.AudioQuality
+import com.jasonkuo.dailyrecorder.data.BtGainLevel
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.MicSource
 import com.jasonkuo.dailyrecorder.data.Recording
@@ -156,6 +157,7 @@ fun HomeScreen(
     val saveFormat by vm.saveFormat.collectAsStateWithLifecycle()
     val micSource by vm.micSource.collectAsStateWithLifecycle()
     val audioQuality by vm.audioQuality.collectAsStateWithLifecycle()
+    val btGain by vm.btGain.collectAsStateWithLifecycle()
     val appLanguage by vm.appLanguage.collectAsStateWithLifecycle()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val orientation by vm.orientation.collectAsStateWithLifecycle()
@@ -368,6 +370,8 @@ fun HomeScreen(
                             onMicSourceChange = vm::setMicSource,
                             audioQuality = audioQuality,
                             onAudioQualityChange = vm::setAudioQuality,
+                            btGain = btGain,
+                            onBtGainChange = vm::setBtGain,
                             saveFormat = saveFormat,
                             onFormatChange = vm::setSaveFormat,
                             onRecord = onRecordAction,
@@ -456,6 +460,8 @@ fun HomeScreen(
                                 onMicSourceChange = vm::setMicSource,
                                 audioQuality = audioQuality,
                                 onAudioQualityChange = vm::setAudioQuality,
+                                btGain = btGain,
+                                onBtGainChange = vm::setBtGain,
                                 saveFormat = saveFormat,
                                 onFormatChange = vm::setSaveFormat,
                                 onRecord = onRecordAction,
@@ -714,6 +720,8 @@ private fun RecorderPanel(
     onMicSourceChange: (MicSource) -> Unit,
     audioQuality: AudioQuality,
     onAudioQualityChange: (AudioQuality) -> Unit,
+    btGain: BtGainLevel,
+    onBtGainChange: (BtGainLevel) -> Unit,
     saveFormat: SaveFormat,
     onFormatChange: (SaveFormat) -> Unit,
     onRecord: () -> Unit,
@@ -907,6 +915,18 @@ private fun RecorderPanel(
                                 label = { Text(stringResource(q.labelRes), maxLines = 1) },
                                 colors = strongFilterChipColors(),
                             )
+                        }
+                    }
+                    if (micSource == MicSource.BLUETOOTH) {
+                        OptionRow(label = stringResource(R.string.home_label_bt_gain)) {
+                            BtGainLevel.entries.forEach { level ->
+                                FilterChip(
+                                    selected = btGain == level,
+                                    onClick = { onBtGainChange(level) },
+                                    label = { Text(stringResource(level.labelRes), maxLines = 1) },
+                                    colors = strongFilterChipColors(),
+                                )
+                            }
                         }
                     }
                 }

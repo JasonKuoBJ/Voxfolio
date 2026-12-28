@@ -38,6 +38,7 @@ class M4aRecorder(
     private val preferStereo: Boolean = false,
     private val bitrateProvider: (sampleRate: Int, channels: Int) -> Int,
     private val audioSource: Int = MediaRecorder.AudioSource.MIC,
+    private val inputGain: Float = 1.0f,
 ) : AudioRecorder {
 
     override var sampleRate: Int = 0
@@ -135,6 +136,10 @@ class M4aRecorder(
                     continue
                 }
                 if (n == 0) continue
+
+                if (inputGain != 1.0f) {
+                    AudioGain.applyToPcm16Samples(buf, n, inputGain)
+                }
 
                 var peak = 0
                 for (i in 0 until n) {

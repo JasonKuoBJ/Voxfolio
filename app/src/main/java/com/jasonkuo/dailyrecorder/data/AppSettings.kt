@@ -35,6 +35,13 @@ enum class MicSource(@StringRes val labelRes: Int, @StringRes val chipLabelRes: 
     PHONE(R.string.mic_phone, R.string.mic_chip_phone),
 }
 
+enum class BtGainLevel(val db: Int, val linearGain: Float, @StringRes val labelRes: Int) {
+    NORMAL(0, 1.0f, R.string.gain_0db),
+    BOOST_6(6, 2.0f, R.string.gain_6db),
+    BOOST_12(12, 4.0f, R.string.gain_12db),
+    BOOST_18(18, 8.0f, R.string.gain_18db),
+}
+
 enum class AudioQuality(
     @StringRes val labelRes: Int,
     val stereo: Boolean,
@@ -86,6 +93,9 @@ class AppSettings(context: Context) {
 
     private val _audioQuality = MutableStateFlow(readAudioQuality())
     val audioQuality: StateFlow<AudioQuality> = _audioQuality.asStateFlow()
+
+    private val _btGain = MutableStateFlow(readBtGain())
+    val btGain: StateFlow<BtGainLevel> = _btGain.asStateFlow()
 
     private val _appLanguage = MutableStateFlow(readLanguage())
     val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
@@ -145,6 +155,11 @@ class AppSettings(context: Context) {
     fun setAudioQuality(quality: AudioQuality) {
         prefs.edit().putString(KEY_QUALITY, quality.name).apply()
         _audioQuality.value = quality
+    }
+
+    fun setBtGain(level: BtGainLevel) {
+        prefs.edit().putString(KEY_BT_GAIN, level.name).apply()
+        _btGain.value = level
     }
 
     fun setAppLanguage(lang: AppLanguage) {
@@ -266,6 +281,10 @@ class AppSettings(context: Context) {
         runCatching { AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, AppLanguage.SYSTEM.name)!!) }
             .getOrDefault(AppLanguage.SYSTEM)
 
+    private fun readBtGain(): BtGainLevel =
+        runCatching { BtGainLevel.valueOf(prefs.getString(KEY_BT_GAIN, BtGainLevel.NORMAL.name)!!) }
+            .getOrDefault(BtGainLevel.NORMAL)
+
     private fun readThemeMode(): AppThemeMode =
         runCatching { AppThemeMode.valueOf(prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name)!!) }
             .getOrDefault(AppThemeMode.SYSTEM)
@@ -287,6 +306,7 @@ class AppSettings(context: Context) {
         private const val KEY_FORMAT = "save_format"
         private const val KEY_MIC_SOURCE = "mic_source"
         private const val KEY_QUALITY = "audio_quality"
+        private const val KEY_BT_GAIN = "bt_mic_gain"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_ORIENTATION = "screen_orientation"
@@ -306,6 +326,7 @@ class AppSettings(context: Context) {
         /** 服务等非 UI 场景直接读取当前值。 */
         fun currentFormat(context: Context): SaveFormat = AppSettings(context).saveFormat.value
         fun currentQuality(context: Context): AudioQuality = AppSettings(context).audioQuality.value
+        fun currentBtGain(context: Context): BtGainLevel = AppSettings(context).btGain.value
         fun currentLanguage(context: Context): AppLanguage = AppSettings(context).appLanguage.value
         fun currentOrientation(context: Context): AppOrientation = AppSettings(context).orientation.value
         fun interruptAlertSound(context: Context): Boolean = AppSettings(context).interruptAlertSound.value

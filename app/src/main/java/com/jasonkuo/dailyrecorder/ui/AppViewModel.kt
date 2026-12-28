@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.audio.AacCodec
 import com.jasonkuo.dailyrecorder.audio.AudioChapter
+import com.jasonkuo.dailyrecorder.audio.AudioGain
 import com.jasonkuo.dailyrecorder.audio.AudioPlayer
 import com.jasonkuo.dailyrecorder.audio.BluetoothMicManager
 import com.jasonkuo.dailyrecorder.audio.BtMicDevice
@@ -20,6 +21,7 @@ import com.jasonkuo.dailyrecorder.data.AppOrientation
 import com.jasonkuo.dailyrecorder.data.AppSettings
 import com.jasonkuo.dailyrecorder.data.AppThemeMode
 import com.jasonkuo.dailyrecorder.data.AudioQuality
+import com.jasonkuo.dailyrecorder.data.BtGainLevel
 import com.jasonkuo.dailyrecorder.data.DayGroup
 import com.jasonkuo.dailyrecorder.data.DownloadHandle
 import com.jasonkuo.dailyrecorder.data.DownloadProgress
@@ -64,6 +66,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val saveFormat: StateFlow<SaveFormat> = settings.saveFormat
     val micSource: StateFlow<MicSource> = settings.micSource
     val audioQuality: StateFlow<AudioQuality> = settings.audioQuality
+    val btGain: StateFlow<BtGainLevel> = settings.btGain
     val appLanguage: StateFlow<AppLanguage> = settings.appLanguage
     val themeMode: StateFlow<AppThemeMode> = settings.themeMode
     val orientation: StateFlow<AppOrientation> = settings.orientation
@@ -171,6 +174,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAudioQuality(quality: AudioQuality) {
         settings.setAudioQuality(quality)
+    }
+
+    fun setBtGain(level: BtGainLevel) {
+        settings.setBtGain(level)
     }
 
     fun setAppLanguage(lang: AppLanguage) {
@@ -553,7 +560,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- 剪裁 ----------------
 
-    fun trim(src: File, startMs: Long, endMs: Long, overwrite: Boolean, onDone: () -> Unit) {
+    fun trim(src: File, startMs: Long, endMs: Long, overwrite: Boolean, gainDb: Float = 0f, onDone: () -> Unit) {
         if (endMs - startMs < 100) {
             toast(str(R.string.toast_trim_too_short))
             return
@@ -566,13 +573,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             saveFormat.value
         }
         val trimSuffix = str(R.string.default_trim_suffix)
+        val linearGain = if (gainDb > 0.05f) AudioGain.dbToLinear(gainDb) else 1.0f
         viewModelScope.launch {
             _busy.value = str(R.string.busy_trimming)
             val result = withContext(Dispatchers.IO) {
                 val temps = mutableListOf<File>()
                 runCatching {
-                    // M4A → M4A 直接走无损高速包拷贝，无需解码/重编码，长音频秒剪
-                    if (srcIsM4a && targetFormat == SaveFormat.M4A) {
+                    // 无增益时 M4A → M4A 直接走无损高速包拷贝，无需解码/重编码，长音频秒剪
+                    if (linearGain == 1.0f && srcIsM4a && targetFormat == SaveFormat.M4A) {
                         _busy.value = str(R.string.busy_trimming)
                         if (overwrite) {
                             val tmpM4a = File(src.parentFile, src.name + ".tmp").also { temps += it }
@@ -598,13 +606,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         when {
                             overwrite && targetFormat == SaveFormat.WAV -> {
                                 val tmp = File(src.parentFile, src.name + ".tmp").also { temps += it }
-                                WavFile.trim(wavSrc, tmp, startMs, endMs)
+                                WavFile.trim(wavSrc, tmp, startMs, endMs, gain = linearGain)
                                 if (!tmp.renameTo(src)) throw IOException("Failed to overwrite file")
                                 src
                             }
                             overwrite && targetFormat == SaveFormat.M4A -> {
                                 val trimmedWav = File.createTempFile("trim_out_", ".wav", cacheDir).also { temps += it }
-                                WavFile.trim(wavSrc, trimmedWav, startMs, endMs)
+                                WavFile.trim(wavSrc, trimmedWav, startMs, endMs, gain = linearGain)
                                 _busy.value = str(R.string.busy_encoding_m4a)
                                 val tmpM4a = File(src.parentFile, src.name + ".tmp").also { temps += it }
                                 AacCodec.wavToM4a(trimmedWav, tmpM4a, bitrate = targetBitrateFor(trimmedWav)) { p ->
@@ -615,12 +623,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             }
                             targetFormat == SaveFormat.WAV -> {
                                 val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + trimSuffix, "wav")
-                                WavFile.trim(wavSrc, dst, startMs, endMs)
+                                WavFile.trim(wavSrc, dst, startMs, endMs, gain = linearGain)
                                 dst
                             }
                             else -> {
                                 val trimmedWav = File.createTempFile("trim_out_", ".wav", cacheDir).also { temps += it }
-                                WavFile.trim(wavSrc, trimmedWav, startMs, endMs)
+                                WavFile.trim(wavSrc, trimmedWav, startMs, endMs, gain = linearGain)
                                 _busy.value = str(R.string.busy_encoding_m4a)
                                 val dst = repo.uniqueFile(src.parentFile!!, src.nameWithoutExtension + trimSuffix, "m4a")
                                 AacCodec.wavToM4a(trimmedWav, dst, bitrate = targetBitrateFor(trimmedWav)) { p ->

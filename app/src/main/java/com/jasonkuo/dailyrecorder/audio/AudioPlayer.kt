@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.audiofx.LoudnessEnhancer
 import android.os.Build
 import com.jasonkuo.dailyrecorder.R
 import com.jasonkuo.dailyrecorder.data.LocaleHelper
@@ -47,6 +48,7 @@ class AudioPlayer(
     )
 
     private var player: MediaPlayer? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
     private var ticker: Job? = null
     private var stopAtMs: Long? = null
     private var currentSpeed: Float = 1.0f
@@ -60,7 +62,7 @@ class AudioPlayer(
         }
     }
 
-    fun play(file: File, startMs: Long = 0, endMs: Long? = null) {
+    fun play(file: File, startMs: Long = 0, endMs: Long? = null, gainDb: Float = 0f) {
         stop()
         routeToSpeaker(null)
         val mp = MediaPlayer()
@@ -86,6 +88,7 @@ class AudioPlayer(
             focus.request()
             mp.start()
             applySpeakerDevice(mp)
+            applyPreviewGain(mp, gainDb)
             if (currentSpeed != 1.0f) {
                 runCatching { mp.playbackParams = mp.playbackParams.setSpeed(currentSpeed) }
             }
@@ -98,6 +101,27 @@ class AudioPlayer(
         stopAtMs = endMs
         _state.value = State(file, true, startMs, mp.duration.toLong(), currentSpeed)
         startTicker()
+    }
+
+    fun setPreviewGainDb(gainDb: Float) {
+        val mp = player ?: return
+        applyPreviewGain(mp, gainDb)
+    }
+
+    private fun applyPreviewGain(mp: MediaPlayer, gainDb: Float) {
+        runCatching {
+            if (gainDb <= 0.05f) {
+                loudnessEnhancer?.enabled = false
+                loudnessEnhancer?.release()
+                loudnessEnhancer = null
+                return
+            }
+            val enhancer = loudnessEnhancer ?: LoudnessEnhancer(mp.audioSessionId).also {
+                loudnessEnhancer = it
+            }
+            enhancer.setTargetGain((gainDb * 100f).toInt().coerceIn(0, 2400))
+            enhancer.enabled = true
+        }
     }
 
     fun pause() {
@@ -148,6 +172,11 @@ class AudioPlayer(
         ticker?.cancel()
         ticker = null
         focus.abandon()
+        loudnessEnhancer?.let {
+            runCatching { it.enabled = false }
+            runCatching { it.release() }
+        }
+        loudnessEnhancer = null
         player?.let {
             try { it.stop() } catch (_: Exception) {}
             it.release()

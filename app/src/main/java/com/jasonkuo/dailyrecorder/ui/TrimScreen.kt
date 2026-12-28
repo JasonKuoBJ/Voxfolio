@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.jasonkuo.dailyrecorder.ui
 
@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +61,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -109,6 +113,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
     var activeHandle by remember { mutableStateOf<TrimHandle?>(null) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var viewStart by remember { mutableFloatStateOf(0f) }
+    var gainDb by remember { mutableIntStateOf(0) }
     var confirmOverwrite by remember { mutableStateOf(false) }
 
     LaunchedEffect(file) {
@@ -401,13 +406,50 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
             )
 
+            // 剪裁音量增益（支持实时试听与导出软限幅放大）
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    stringResource(R.string.trim_gain_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val chipColors = strongFilterChipColors()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    listOf(0, 3, 6, 9, 12, 15).forEach { db ->
+                        FilterChip(
+                            selected = gainDb == db,
+                            onClick = {
+                                gainDb = db
+                                if (previewing) vm.player.setPreviewGainDb(db.toFloat())
+                            },
+                            label = {
+                                Text(
+                                    if (db == 0) stringResource(R.string.trim_gain_original) else "+$db dB",
+                                    maxLines = 1,
+                                )
+                            },
+                            colors = chipColors,
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilledTonalButton(
-                    onClick = { if (previewing) vm.player.stop() else vm.player.play(file, startMs, endMs) },
+                    onClick = {
+                        if (previewing) vm.player.stop()
+                        else vm.player.play(file, startMs, endMs, gainDb = gainDb.toFloat())
+                    },
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(if (previewing) Icons.Filled.Stop else Icons.Filled.PlayArrow, null)
@@ -450,7 +492,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
                     Text(stringResource(R.string.trim_overwrite))
                 }
                 Button(
-                    onClick = { vm.trim(file, startMs, endMs, overwrite = false, onDone = onBack) },
+                    onClick = { vm.trim(file, startMs, endMs, overwrite = false, gainDb = gainDb.toFloat(), onDone = onBack) },
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.trim_save_copy))
@@ -532,7 +574,7 @@ fun TrimScreen(vm: AppViewModel, file: File, onBack: () -> Unit) {
             message = stringResource(R.string.trim_overwrite_message, formatPrecise(startMs), formatPrecise(endMs)),
             confirmText = stringResource(R.string.trim_overwrite_confirm),
             onDismiss = { confirmOverwrite = false },
-            onConfirm = { vm.trim(file, startMs, endMs, overwrite = true, onDone = onBack) },
+            onConfirm = { vm.trim(file, startMs, endMs, overwrite = true, gainDb = gainDb.toFloat(), onDone = onBack) },
         )
     }
 }

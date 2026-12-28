@@ -21,6 +21,7 @@ class WavRecorder(
     private val candidateRates: IntArray,
     private val preferStereo: Boolean = false,
     private val audioSource: Int = MediaRecorder.AudioSource.MIC,
+    private val inputGain: Float = 1.0f,
 ) : AudioRecorder {
     override var sampleRate: Int = 0
         private set
@@ -101,6 +102,9 @@ class WavRecorder(
                     continue
                 }
                 if (n == 0) continue
+                if (inputGain != 1.0f) {
+                    AudioGain.applyToPcm16Samples(buf, n, inputGain)
+                }
                 var peak = 0
                 for (i in 0 until n) {
                     val s = buf[i].toInt()

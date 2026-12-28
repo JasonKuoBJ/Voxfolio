@@ -121,8 +121,8 @@ object WavFile {
         }
     }
 
-    /** 截取 [startMs, endMs) 区间到新文件。 */
-    fun trim(src: File, dst: File, startMs: Long, endMs: Long) {
+    /** 截取 [startMs, endMs) 区间到新文件，可选施加线性软件增益（带软限幅防破音）。 */
+    fun trim(src: File, dst: File, startMs: Long, endMs: Long, gain: Float = 1.0f) {
         val info = readInfo(src) ?: throw IOException("Unrecognized audio file")
         val ba = info.blockAlign
         if (ba <= 0) throw IOException("Invalid audio format")
@@ -130,6 +130,7 @@ object WavFile {
         val endByte = min(info.dataSize, (info.byteRate.toLong() * endMs / 1000) / ba * ba)
         if (endByte <= startByte) throw IOException("Invalid trim range")
         val length = endByte - startByte
+        val applyGain = gain != 1.0f && info.isPcm16
 
         try {
             RandomAccessFile(src, "r").use { raf ->
@@ -141,6 +142,9 @@ object WavFile {
                     while (remaining > 0) {
                         val n = raf.read(buf, 0, min(buf.size.toLong(), remaining).toInt())
                         if (n <= 0) break
+                        if (applyGain) {
+                            AudioGain.applyToPcm16Bytes(buf, n, gain)
+                        }
                         out.write(buf, 0, n)
                         remaining -= n
                     }
