@@ -171,13 +171,6 @@ class AppSettings(context: Context) {
         _playbackOutput.value = output
     }
 
-    fun readSpeakerSwVolumeStep(): Int =
-        prefs.getInt(KEY_SPEAKER_SW_VOL_STEP, 12).coerceIn(0, 15)
-
-    fun setSpeakerSwVolumeStep(step: Int) {
-        prefs.edit().putInt(KEY_SPEAKER_SW_VOL_STEP, step.coerceIn(0, 15)).apply()
-    }
-
     fun setAudioQuality(quality: AudioQuality) {
         prefs.edit().putString(KEY_QUALITY, quality.name).apply()
         _audioQuality.value = quality
@@ -350,7 +343,6 @@ class AppSettings(context: Context) {
         private const val KEY_FORMAT = "save_format"
         private const val KEY_MIC_SOURCE = "mic_source"
         private const val KEY_PLAYBACK_OUTPUT = "playback_output"
-        private const val KEY_SPEAKER_SW_VOL_STEP = "speaker_sw_vol_step"
         private const val KEY_QUALITY = "audio_quality"
         private const val KEY_BT_GAIN = "bt_mic_gain"
         private const val KEY_PHONE_GAIN = "phone_mic_gain"
