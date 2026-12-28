@@ -180,15 +180,7 @@ class RecordingService : Service() {
         runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID_INTERRUPTED) }
         _state.value = RecorderState(status = Status.PREPARING, usingBluetooth = useBluetooth)
         startJob = scope.launch {
-            if (useBluetooth) {
-                focus.request(
-                    usageOverride = AudioAttributes.USAGE_VOICE_COMMUNICATION,
-                    gainTypeOverride = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
-                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
-                )
-            } else {
-                focus.request()
-            }
+            focus.request()
             val quality = AppSettings.currentQuality(this@RecordingService)
             val saveFormat = AppSettings.currentFormat(this@RecordingService)
             val inputGain = if (useBluetooth) {
@@ -330,15 +322,7 @@ class RecordingService : Service() {
         r.paused = paused
         if (!paused) {
             focusWarning = null
-            if (_state.value.usingBluetooth) {
-                focus.request(
-                    usageOverride = AudioAttributes.USAGE_VOICE_COMMUNICATION,
-                    gainTypeOverride = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
-                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
-                )
-            } else {
-                focus.request()
-            }
+            focus.request()
         }
         _state.update {
             it.copy(

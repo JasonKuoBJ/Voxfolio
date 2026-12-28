@@ -419,16 +419,15 @@ class BluetoothMicManager private constructor(context: Context) {
             if (target.isBle) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(RouteTier.MODERN_COMM_DEVICE)
             } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && multiDevice) {
-                    add(RouteTier.MODERN_COMM_DEVICE)
-                }
-                add(RouteTier.CLASSIC_SCO_COMM)
+                // 优先使用与微信语音消息完全一致的 MODE_NORMAL + startBluetoothSco + AudioSource.MIC，
+                // 避开部分平板 ROM 在 MODE_IN_COMMUNICATION + VOICE_COMMUNICATION 下被会议远场算法拉回本机麦的问题
                 add(RouteTier.CLASSIC_SCO_NORMAL)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !multiDevice) {
-                    add(RouteTier.MODERN_COMM_DEVICE)
-                }
                 if (target.btDevice != null) {
                     add(RouteTier.HFP_VOICE_RECOGNITION)
+                }
+                add(RouteTier.CLASSIC_SCO_COMM)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    add(RouteTier.MODERN_COMM_DEVICE)
                 }
             }
         }
@@ -527,20 +526,20 @@ class BluetoothMicManager private constructor(context: Context) {
         val sources = if (audioMode == AudioManager.MODE_NORMAL) {
             buildList {
                 add(MediaRecorder.AudioSource.MIC to null)
+                add(MediaRecorder.AudioSource.DEFAULT to null)
                 add(MediaRecorder.AudioSource.VOICE_RECOGNITION to null)
-                add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to null)
                 if (liveInput != null && shouldSetPreferredDevice(liveInput)) {
                     add(MediaRecorder.AudioSource.MIC to liveInput)
                 }
             }
         } else {
             buildList {
-                add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to null)
                 add(MediaRecorder.AudioSource.MIC to null)
                 add(MediaRecorder.AudioSource.VOICE_RECOGNITION to null)
+                add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to null)
                 if (liveInput != null && shouldSetPreferredDevice(liveInput)) {
-                    add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to liveInput)
                     add(MediaRecorder.AudioSource.MIC to liveInput)
+                    add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to liveInput)
                 }
             }
         }
@@ -604,11 +603,12 @@ class BluetoothMicManager private constructor(context: Context) {
 
         val liveInput = findRawInputInfo(target)
         val sources = buildList {
+            add(MediaRecorder.AudioSource.MIC to null)
             add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to null)
             if (liveInput != null && shouldSetPreferredDevice(liveInput)) {
+                add(MediaRecorder.AudioSource.MIC to liveInput)
                 add(MediaRecorder.AudioSource.VOICE_COMMUNICATION to liveInput)
             }
-            add(MediaRecorder.AudioSource.MIC to null)
             add(MediaRecorder.AudioSource.VOICE_RECOGNITION to null)
         }
         return tryOpenVerifiedAudioRecord(sources, candidateRates, target)
@@ -699,7 +699,11 @@ class BluetoothMicManager private constructor(context: Context) {
             val rfAlive = if (isBle) {
                 true
             } else {
-                queryHfpAudioConnected(btDevice) ?: true
+                val hfp = queryHfpAudioConnected(btDevice)
+                if (hfp != null) hfp else {
+                    @Suppress("DEPRECATION")
+                    audioManager.isBluetoothScoOn
+                }
             }
             if (n >= 0 && devIsBt && rfAlive) {
                 consecutiveHits++

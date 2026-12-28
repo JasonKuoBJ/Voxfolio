@@ -372,8 +372,6 @@ fun HomeScreen(
                             bt = bt,
                             micSource = micSource,
                             onMicSourceChange = vm::setMicSource,
-                            playbackOutput = playbackOutput,
-                            onPlaybackOutputChange = vm::setPlaybackOutput,
                             audioQuality = audioQuality,
                             onAudioQualityChange = vm::setAudioQuality,
                             btGain = if (micSource == MicSource.BLUETOOTH) btGain else phoneGain,
@@ -466,8 +464,6 @@ fun HomeScreen(
                                 bt = bt,
                                 micSource = micSource,
                                 onMicSourceChange = vm::setMicSource,
-                                playbackOutput = playbackOutput,
-                                onPlaybackOutputChange = vm::setPlaybackOutput,
                                 audioQuality = audioQuality,
                                 onAudioQualityChange = vm::setAudioQuality,
                                 btGain = if (micSource == MicSource.BLUETOOTH) btGain else phoneGain,
@@ -734,8 +730,6 @@ private fun RecorderPanel(
     bt: BtMicState,
     micSource: MicSource,
     onMicSourceChange: (MicSource) -> Unit,
-    playbackOutput: PlaybackOutput,
-    onPlaybackOutputChange: (PlaybackOutput) -> Unit,
     audioQuality: AudioQuality,
     onAudioQualityChange: (AudioQuality) -> Unit,
     btGain: BtGainLevel,
@@ -931,16 +925,6 @@ private fun RecorderPanel(
                                 selected = micSource == src,
                                 onClick = { onMicSourceChange(src) },
                                 label = { Text(stringResource(src.chipLabelRes), maxLines = 1) },
-                                colors = strongFilterChipColors(),
-                            )
-                        }
-                    }
-                    OptionRow(label = stringResource(R.string.home_label_playback_output)) {
-                        PlaybackOutput.entries.forEach { out ->
-                            FilterChip(
-                                selected = playbackOutput == out,
-                                onClick = { onPlaybackOutputChange(out) },
-                                label = { Text(stringResource(out.chipLabelRes), maxLines = 1) },
                                 colors = strongFilterChipColors(),
                             )
                         }
