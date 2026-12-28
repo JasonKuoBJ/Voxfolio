@@ -2,7 +2,10 @@ package com.jasonkuo.dailyrecorder.audio
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -55,16 +58,39 @@ class BluetoothMicManager(context: Context) {
     private var monitoring = false
     private var routed = false
     @Volatile private var preferredKey: String? = null
+    @Volatile private var headsetProxy: BluetoothHeadset? = null
+
+    private val profileListener = object : BluetoothProfile.ServiceListener {
+        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+            if (profile == BluetoothProfile.HEADSET && proxy is BluetoothHeadset) {
+                headsetProxy = proxy
+                refresh()
+            }
+        }
+
+        override fun onServiceDisconnected(profile: Int) {
+            if (profile == BluetoothProfile.HEADSET) {
+                headsetProxy = null
+            }
+        }
+    }
 
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = refresh()
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = refresh()
     }
 
+    @SuppressLint("MissingPermission")
     fun startMonitoring() {
         if (!monitoring) {
             audioManager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
             monitoring = true
+        }
+        if (headsetProxy == null && hasBluetoothConnectPermission()) {
+            runCatching {
+                val adapter = appContext.getSystemService(BluetoothManager::class.java)?.adapter
+                adapter?.getProfileProxy(appContext, profileListener, BluetoothProfile.HEADSET)
+            }
         }
         refresh()
     }
@@ -74,6 +100,13 @@ class BluetoothMicManager(context: Context) {
             audioManager.unregisterAudioDeviceCallback(deviceCallback)
             monitoring = false
         }
+        headsetProxy?.let { proxy ->
+            runCatching {
+                val adapter = appContext.getSystemService(BluetoothManager::class.java)?.adapter
+                adapter?.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
+            }
+        }
+        headsetProxy = null
     }
 
     fun setPreferredKey(key: String?) {
@@ -92,26 +125,84 @@ class BluetoothMicManager(context: Context) {
     }
 
     /**
-     * 优先通过 MAC 地址反查系统蓝牙已配对设备的备注名（alias）或名称，
-     * 避免 AudioDeviceInfo.productName 返回底层芯片代号或平板型号。
+     * 解析蓝牙麦克风的真实显示名称：
+     * 1. 若输入端口带有 MAC 地址，直接反查系统已配对设备的 alias/name；
+     * 2. 部分平板/ROM（如联想小新 Pad Pro / 小米平板）的 SCO 输入端口 address 为空且 productName 会回落成本机 Build.MODEL，
+     *    此时通过 BluetoothHeadset 已连接设备或 AudioManager 输出设备（SCO/A2DP）反查真实的蓝牙耳机名称，绝不显示平板自身型号。
      */
     @SuppressLint("MissingPermission")
     fun displayNameFor(info: AudioDeviceInfo): String {
         val addr = deviceAddress(info)
-        if (addr.isNotBlank() && hasBluetoothConnectPermission()) {
-            val matched = runCatching {
-                val bm = appContext.getSystemService(BluetoothManager::class.java)
-                bm?.adapter?.bondedDevices?.firstOrNull { it.address.equals(addr, ignoreCase = true) }
-            }.getOrNull()
-            if (matched != null) {
-                val alias = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    runCatching { matched.alias }.getOrNull()
-                } else null
-                val resolved = alias?.takeIf { it.isNotBlank() } ?: matched.name?.takeIf { it.isNotBlank() }
-                if (resolved != null) return resolved
+        if (addr.isNotBlank()) {
+            resolveBondedNameByAddress(addr)?.let { return it }
+        }
+
+        val rawProduct = info.productName?.toString()?.trim().orEmpty()
+        if (rawProduct.isNotBlank() && !isSelfModelName(rawProduct)) {
+            return rawProduct
+        }
+
+        // 从已连接的 HFP 蓝牙耳机列表获取真实设备名（如 Mi Air 2s）
+        if (hasBluetoothConnectPermission()) {
+            val connectedHeadsets = runCatching { headsetProxy?.connectedDevices }.getOrNull().orEmpty()
+            for (dev in connectedHeadsets) {
+                resolveDeviceLabel(dev)?.let { return it }
             }
         }
-        return info.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Bluetooth Mic"
+
+        // 兜底：从蓝牙输出设备（SCO / BLE / A2DP）读取真实名称或 MAC 地址
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .filter {
+                isBluetoothType(it.type) || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+            }
+            .sortedBy {
+                when {
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> 0
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET -> 1
+                    else -> 2
+                }
+            }
+        for (out in outputs) {
+            val outAddr = deviceAddress(out)
+            if (outAddr.isNotBlank()) {
+                resolveBondedNameByAddress(outAddr)?.let { return it }
+            }
+            val outName = out.productName?.toString()?.trim().orEmpty()
+            if (outName.isNotBlank() && !isSelfModelName(outName)) {
+                return outName
+            }
+        }
+
+        return "Bluetooth Mic"
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun resolveBondedNameByAddress(addr: String): String? {
+        if (!hasBluetoothConnectPermission()) return null
+        val matched = runCatching {
+            val bm = appContext.getSystemService(BluetoothManager::class.java)
+            bm?.adapter?.bondedDevices?.firstOrNull { it.address.equals(addr, ignoreCase = true) }
+        }.getOrNull() ?: return null
+        return resolveDeviceLabel(matched)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun resolveDeviceLabel(device: BluetoothDevice): String? {
+        val alias = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { device.alias }.getOrNull()
+        } else null
+        return alias?.trim()?.takeIf { it.isNotBlank() }
+            ?: runCatching { device.name }.getOrNull()?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    private fun isSelfModelName(name: String): Boolean {
+        val n = name.trim()
+        if (n.isEmpty()) return true
+        val model = Build.MODEL?.trim().orEmpty()
+        val device = Build.DEVICE?.trim().orEmpty()
+        return (model.isNotEmpty() && n.equals(model, ignoreCase = true)) ||
+            (device.isNotEmpty() && n.equals(device, ignoreCase = true)) ||
+            n.equals("Bluetooth", ignoreCase = true)
     }
 
     private fun hasBluetoothConnectPermission(): Boolean =
