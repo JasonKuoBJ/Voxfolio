@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.MediaRecorder
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
@@ -180,6 +179,7 @@ class RecordingService : Service() {
         runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID_INTERRUPTED) }
         _state.value = RecorderState(status = Status.PREPARING, usingBluetooth = useBluetooth)
         startJob = scope.launch {
+            focus.request()
             var deviceName: String? = null
             val device = if (useBluetooth) {
                 val ok = bt.routeToBluetooth(btDeviceId, btDeviceKey)
@@ -192,7 +192,6 @@ class RecordingService : Service() {
                 input
             } else null
 
-            focus.request()
             val quality = AppSettings.currentQuality(this@RecordingService)
             val saveFormat = AppSettings.currentFormat(this@RecordingService)
             val inputGain = if (useBluetooth) {
@@ -201,12 +200,6 @@ class RecordingService : Service() {
                 AppSettings.currentPhoneGain(this@RecordingService).linearGain
             }
             val voiceEnhance = AppSettings.currentVoiceEnhance(this@RecordingService)
-            // 蓝牙录音使用 VOICE_COMMUNICATION 配合 setCommunicationDevice，防止部分平板回落到本机麦克风
-            val audioSource = if (useBluetooth) {
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION
-            } else {
-                MediaRecorder.AudioSource.MIC
-            }
             val rates = if (useBluetooth) intArrayOf(16000, 8000, 48000) else intArrayOf(48000, 44100, 16000)
             val preferStereo = !useBluetooth && quality.stereo
 
@@ -214,19 +207,15 @@ class RecordingService : Service() {
             var activeRecorder: AudioRecorder? = null
             var usedDirectM4a = false
 
-            val preferredInput = if (useBluetooth && device != null && bt.shouldSetPreferredDevice(device)) {
-                device
-            } else null
-
             if (saveFormat == SaveFormat.M4A) {
                 val m4aFile = repo.newRecordingFile("m4a")
                 val m4aRec = M4aRecorder(
                     file = m4aFile,
-                    preferredDevice = preferredInput,
+                    preferredDevice = device,
                     candidateRates = rates,
                     preferStereo = preferStereo,
                     bitrateProvider = { sr, ch -> quality.bitrateFor(sr, ch) },
-                    audioSource = audioSource,
+                    useBluetooth = useBluetooth,
                     inputGain = inputGain,
                     enableVoiceEnhance = voiceEnhance,
                 )
@@ -251,10 +240,10 @@ class RecordingService : Service() {
             if (activeRecorder == null) {
                 val wavRec = WavRecorder(
                     activeFile,
-                    preferredInput,
+                    device,
                     rates,
                     preferStereo = preferStereo,
-                    audioSource = audioSource,
+                    useBluetooth = useBluetooth,
                     inputGain = inputGain,
                     enableVoiceEnhance = voiceEnhance,
                 )

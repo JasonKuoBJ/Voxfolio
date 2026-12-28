@@ -21,7 +21,7 @@ class WavRecorder(
     private val preferredDevice: AudioDeviceInfo?,
     private val candidateRates: IntArray,
     private val preferStereo: Boolean = false,
-    private val audioSource: Int = MediaRecorder.AudioSource.MIC,
+    private val useBluetooth: Boolean = false,
     private val inputGain: Float = 1.0f,
     private val enableVoiceEnhance: Boolean = true,
 ) : AudioRecorder {
@@ -54,49 +54,20 @@ class WavRecorder(
 
     @SuppressLint("MissingPermission")
     override fun start(): Boolean {
-        val channelConfigs = if (preferStereo) {
-            listOf(AudioFormat.CHANNEL_IN_STEREO to 2, AudioFormat.CHANNEL_IN_MONO to 1)
-        } else {
-            listOf(AudioFormat.CHANNEL_IN_MONO to 1)
-        }
-        outer@ for ((chConfig, chCount) in channelConfigs) {
-            for (rate in candidateRates) {
-                val minBuf = AudioRecord.getMinBufferSize(
-                    rate, chConfig, AudioFormat.ENCODING_PCM_16BIT
-                )
-                if (minBuf <= 0) continue
-                val bufSize = maxOf(minBuf * 2, rate / 5 * 2 * chCount)
-                val r = try {
-                    AudioRecord(audioSource, rate, chConfig, AudioFormat.ENCODING_PCM_16BIT, bufSize)
-                } catch (e: Exception) {
-                    null
-                } ?: continue
-                if (r.state != AudioRecord.STATE_INITIALIZED) {
-                    r.release()
-                    continue
-                }
-                preferredDevice?.let { r.setPreferredDevice(it) }
-                record = r
-                sampleRate = rate
-                channels = chCount
-                break@outer
-            }
-        }
-        val r = record ?: return false
+        val opened = AudioRecordFactory.openAndStart(
+            candidateRates = candidateRates,
+            preferStereo = preferStereo,
+            useBluetooth = useBluetooth,
+            btInputDevice = preferredDevice,
+        ) ?: return false
+        val r = opened.record
+        record = r
+        sampleRate = opened.sampleRate
+        channels = opened.channels
 
         file.parentFile?.mkdirs()
         val out = BufferedOutputStream(FileOutputStream(file), 64 * 1024)
         out.write(WavFile.header(sampleRate, channels, 16, 0))
-        try {
-            r.startRecording()
-        } catch (e: Exception) {
-            out.close(); file.delete(); r.release(); record = null
-            return false
-        }
-        if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-            out.close(); file.delete(); r.release(); record = null
-            return false
-        }
         if (enableVoiceEnhance) {
             effectsHandle = VoiceEnhancer.attachSystemEffects(r.audioSessionId, enableAgc = inputGain == 1.0f)
             voiceDsp = VoiceDspProcessor(sampleRate, channels)
